@@ -8,8 +8,8 @@ Dialog {
     modal: true
     dim: true
     anchors.centerIn: parent
-    width: Math.min(560, parent.width - 40)
-    height: Math.min(480, parent.height - 40)
+    width: Math.min(540, parent.width - 40)
+    height: Math.min(460, parent.height - 40)
     padding: 0
 
     background: Rectangle {
@@ -24,13 +24,18 @@ Dialog {
         anchors.fill: parent
         spacing: 0
 
-        // 1. Dialog Header
+        // 1. Header
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 58
+            Layout.preferredHeight: 56
             color: Theme.bgCard
-            border.color: Theme.borderDefault
-            border.width: 1
+
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 1
+                color: Theme.borderSubtle
+            }
 
             RowLayout {
                 anchors.fill: parent
@@ -38,76 +43,48 @@ Dialog {
                 anchors.rightMargin: Theme.space16
                 spacing: Theme.space12
 
-                Rectangle {
-                    width: 32
-                    height: 32
-                    radius: Theme.radiusSm
-                    color: Theme.bgSurface
-                    border.color: Theme.borderDefault
-                    border.width: 1
-
-                    Image {
-                        anchors.centerIn: parent
-                        width: 18
-                        height: 18
-                        source: "qrc:/qt/qml/ACBO/ui/icons/zap_white.svg"
-                        fillMode: Image.PreserveAspectFit
-                    }
+                Text {
+                    text: "Update available"
+                    color: Theme.textPrimary
+                    font.family: Theme.fontFamilyDisplay
+                    font.pixelSize: 15
+                    font.weight: Font.DemiBold
                 }
 
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 1
-
-                    RowLayout {
-                        spacing: Theme.space8
-                        Text {
-                            text: "New Update Available"
-                            color: Theme.textPrimary
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 15
-                            font.weight: Font.DemiBold
-                        }
-
-                        Rectangle {
-                            height: 20
-                            radius: Theme.radiusXs
-                            color: "#2563eb"
-                            implicitWidth: newVerLabel.implicitWidth + 12
-
-                            Text {
-                                id: newVerLabel
-                                anchors.centerIn: parent
-                                text: appController.updateManager ? appController.updateManager.latestVersion : ""
-                                color: "#ffffff"
-                                font.family: Theme.fontFamilyMono
-                                font.pixelSize: 11
-                                font.weight: Font.Bold
-                            }
-                        }
-                    }
+                Rectangle {
+                    height: 22
+                    radius: Theme.radiusPill
+                    color: Theme.infoSurface
+                    border.color: Theme.infoBorder
+                    border.width: 1
+                    implicitWidth: newVerLabel.implicitWidth + 14
 
                     Text {
-                        text: "A new version of ACModOrganizer is ready to install"
-                        color: Theme.textSecondary
-                        font.family: Theme.fontFamily
+                        id: newVerLabel
+                        anchors.centerIn: parent
+                        text: appController.updateManager ? appController.updateManager.latestVersion : ""
+                        color: Theme.info
+                        font.family: Theme.fontFamilyMono
                         font.pixelSize: 11
+                        font.weight: Font.DemiBold
                     }
                 }
 
-                // Close Button (disabled while downloading)
+                Item { Layout.fillWidth: true }
+
                 Button {
-                    Layout.preferredWidth: 32
-                    Layout.preferredHeight: 32
+                    Layout.preferredWidth: 30
+                    Layout.preferredHeight: 30
+                    padding: 0
                     enabled: !appController.updateManager || !appController.updateManager.isDownloading
                     background: Rectangle {
-                        color: parent.hovered ? Theme.bgCardHover : "transparent"
+                        color: parent.hovered ? Theme.bgHover : "transparent"
                         radius: Theme.radiusSm
                     }
                     contentItem: Text {
                         text: "✕"
                         color: Theme.textSecondary
-                        font.pixelSize: 14
+                        font.pixelSize: 13
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -116,7 +93,7 @@ Dialog {
             }
         }
 
-        // 2. Dialog Content: Release Title & Changelog
+        // 2. Release Notes
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -126,23 +103,14 @@ Dialog {
             Text {
                 text: appController.updateManager ? appController.updateManager.releaseTitle : ""
                 color: Theme.textPrimary
-                font.family: Theme.fontFamily
+                font.family: Theme.fontFamilyDisplay
                 font.pixelSize: 14
                 font.weight: Font.DemiBold
                 wrapMode: Text.Wrap
                 Layout.fillWidth: true
+                visible: text !== ""
             }
 
-            Text {
-                text: "WHAT'S NEW IN THIS VERSION"
-                color: Theme.textSecondary
-                font.family: Theme.fontFamily
-                font.pixelSize: 10
-                font.weight: Font.DemiBold
-                font.letterSpacing: 0.8
-            }
-
-            // Scrollable Changelog box
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -171,20 +139,19 @@ Dialog {
                 }
             }
 
-            // Live Download Progress Bar
+            // Download Progress
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: Theme.space4
+                spacing: Theme.space6
                 visible: appController.updateManager && appController.updateManager.isDownloading
 
                 RowLayout {
                     Layout.fillWidth: true
                     Text {
                         text: appController.updateManager ? appController.updateManager.downloadStatusText : ""
-                        color: Theme.textPrimary
+                        color: Theme.textSecondary
                         font.family: Theme.fontFamily
                         font.pixelSize: 11
-                        font.weight: Font.Medium
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                     }
@@ -193,7 +160,7 @@ Dialog {
                         color: Theme.textPrimary
                         font.family: Theme.fontFamilyMono
                         font.pixelSize: 11
-                        font.weight: Font.Bold
+                        font.weight: Font.DemiBold
                     }
                 }
 
@@ -210,20 +177,25 @@ Dialog {
                             width: parent.width * (appController.updateManager ? appController.updateManager.downloadProgress : 0)
                             height: parent.height
                             radius: 3
-                            color: Theme.textPrimary
+                            color: Theme.primary
                         }
                     }
                 }
             }
         }
 
-        // 3. Dialog Footer Action Buttons (Monochrome & Clean)
+        // 3. Footer
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 60
+            Layout.preferredHeight: 58
             color: Theme.bgCard
-            border.color: Theme.borderDefault
-            border.width: 1
+
+            Rectangle {
+                anchors.top: parent.top
+                width: parent.width
+                height: 1
+                color: Theme.borderSubtle
+            }
 
             RowLayout {
                 anchors.fill: parent
@@ -232,7 +204,7 @@ Dialog {
                 spacing: Theme.space12
 
                 Text {
-                    text: "Current version: " + appController.appVersion
+                    text: "Installed: " + appController.appVersion
                     color: Theme.textMuted
                     font.family: Theme.fontFamilyMono
                     font.pixelSize: 11
@@ -240,12 +212,12 @@ Dialog {
 
                 Item { Layout.fillWidth: true }
 
-                // Later / Cancel Button
                 Button {
-                    Layout.preferredWidth: 90
+                    Layout.preferredWidth: 88
                     Layout.preferredHeight: 34
+                    padding: 0
                     background: Rectangle {
-                        color: parent.hovered ? Theme.bgCardHover : Theme.bgSurface
+                        color: parent.hovered ? Theme.bgHover : Theme.bgSurface
                         border.color: Theme.borderDefault
                         border.width: 1
                         radius: Theme.radiusSm
@@ -268,36 +240,25 @@ Dialog {
                     }
                 }
 
-                // Download & Install Button (Monochrome High Contrast)
                 Button {
-                    Layout.preferredWidth: 150
+                    Layout.preferredWidth: 152
                     Layout.preferredHeight: 34
+                    padding: 0
                     enabled: appController.updateManager && !appController.updateManager.isDownloading
                     background: Rectangle {
-                        color: parent.enabled ? (parent.hovered ? Theme.btnPrimaryHover : Theme.btnPrimary) : Theme.bgInput
-                        border.color: Theme.btnPrimaryBorder
+                        color: parent.enabled ? (parent.down ? Theme.primaryPressed : (parent.hovered ? Theme.primaryHover : Theme.primary)) : Theme.bgInput
+                        border.color: parent.enabled ? "transparent" : Theme.borderSubtle
                         border.width: 1
                         radius: Theme.radiusSm
                     }
-                    contentItem: RowLayout {
-                        anchors.centerIn: parent
-                        spacing: Theme.space6
-
-                        Image {
-                            width: 14
-                            height: 14
-                            source: "qrc:/qt/qml/ACBO/ui/icons/zap.svg"
-                            fillMode: Image.PreserveAspectFit
-                            visible: parent.parent.enabled
-                        }
-
-                        Text {
-                            text: (appController.updateManager && appController.updateManager.isDownloading) ? "Downloading..." : "Download & Restart"
-                            color: parent.parent.enabled ? Theme.btnPrimaryText : Theme.textMuted
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 12
-                            font.weight: Font.DemiBold
-                        }
+                    contentItem: Text {
+                        text: (appController.updateManager && appController.updateManager.isDownloading) ? "Downloading..." : "Download & Restart"
+                        color: parent.enabled ? Theme.primaryText : Theme.textMuted
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
                     }
                     onClicked: {
                         if (appController.updateManager) {

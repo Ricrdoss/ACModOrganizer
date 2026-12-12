@@ -6,100 +6,110 @@ Rectangle {
     id: root
     color: Theme.bgApp
 
+    function scrollToTop() {
+        tableView.positionViewAtIndex(0, ListView.Beginning)
+    }
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
 
-        // Sticky Table Header
+        // Table Header
         Rectangle {
             Layout.fillWidth: true
-            height: 32
+            height: 38
             color: Theme.bgSurface
-            border.color: Theme.borderSubtle
-            border.width: 1
             z: 10
+
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 1
+                color: Theme.borderSubtle
+            }
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: Theme.space12
-                anchors.rightMargin: Theme.space12
-                spacing: Theme.space8
+                anchors.leftMargin: Theme.space20
+                anchors.rightMargin: Theme.space20
+                spacing: Theme.space12
 
                 Text {
-                    Layout.preferredWidth: 100
-                    text: "STATUS"
-                    color: Theme.textMuted
+                    Layout.preferredWidth: 108
+                    text: "Status"
+                    color: Theme.textSecondary
                     font.family: Theme.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     font.weight: Font.DemiBold
                 }
 
                 Text {
-                    Layout.preferredWidth: 50
-                    text: "PREVIEW"
-                    color: Theme.textMuted
+                    Layout.preferredWidth: 56
+                    text: "Preview"
+                    color: Theme.textSecondary
                     font.family: Theme.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     font.weight: Font.DemiBold
                 }
 
                 Text {
                     Layout.fillWidth: true
-                    text: "CAR NAME"
-                    color: Theme.textMuted
+                    text: "Car"
+                    color: Theme.textSecondary
                     font.family: Theme.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     font.weight: Font.DemiBold
                 }
 
                 Text {
-                    Layout.preferredWidth: 160
-                    text: "FOLDER"
-                    color: Theme.textMuted
+                    Layout.preferredWidth: 180
+                    text: "Folder"
+                    color: Theme.textSecondary
                     font.family: Theme.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     font.weight: Font.DemiBold
                 }
 
                 Text {
-                    Layout.preferredWidth: 140
-                    text: "BRAND"
-                    color: Theme.textMuted
+                    Layout.preferredWidth: 156
+                    text: "Brand"
+                    color: Theme.textSecondary
                     font.family: Theme.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     font.weight: Font.DemiBold
                 }
 
                 Text {
-                    Layout.preferredWidth: 120
-                    text: "COUNTRY"
-                    color: Theme.textMuted
+                    Layout.preferredWidth: 132
+                    text: "Country"
+                    color: Theme.textSecondary
                     font.family: Theme.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     font.weight: Font.DemiBold
                 }
 
                 Text {
-                    Layout.preferredWidth: 80
-                    text: "ACTION"
-                    color: Theme.textMuted
+                    Layout.preferredWidth: 110
+                    text: "Action"
+                    color: Theme.textSecondary
                     font.family: Theme.fontFamily
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     font.weight: Font.DemiBold
                     horizontalAlignment: Text.AlignRight
                 }
             }
         }
 
-        // Table Rows List
+        // Virtualized Table Rows
         ListView {
             id: tableView
             Layout.fillWidth: true
             Layout.fillHeight: true
             model: carModel
             clip: true
+            reuseItems: true
             boundsBehavior: Flickable.StopAtBounds
-            spacing: 1
+            cacheBuffer: 50 * 10
 
             ScrollBar.vertical: ScrollBar {
                 active: true
@@ -109,83 +119,85 @@ Rectangle {
             delegate: Rectangle {
                 id: rowRect
                 width: tableView.width
-                height: 42
-                color: rowMouse.containsMouse ? Theme.bgHover : (index % 2 === 0 ? Theme.bgCard : Theme.bgApp)
-                border.color: Theme.borderSubtle
-                border.width: 1
+                height: 50
+                color: rowHover.hovered ? Theme.bgCardHover : (index % 2 === 0 ? Theme.bgCard : Theme.bgApp)
 
-                MouseArea {
-                    id: rowMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.ArrowCursor
+                HoverHandler { id: rowHover }
+
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    width: parent.width
+                    height: 1
+                    color: Theme.borderSubtle
                 }
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: Theme.space12
-                    anchors.rightMargin: Theme.space12
-                    spacing: Theme.space8
+                    anchors.leftMargin: Theme.space20
+                    anchors.rightMargin: Theme.space20
+                    spacing: Theme.space12
 
-                    // Status Pill (Monochrome pill)
+                    // Status Pill
                     Rectangle {
-                        Layout.preferredWidth: 100
-                        Layout.preferredHeight: 22
+                        Layout.preferredWidth: 108
+                        Layout.preferredHeight: 24
+                        Layout.alignment: Qt.AlignVCenter
                         radius: Theme.radiusPill
-                        color: Theme.bgSurface
-                        border.color: Theme.borderDefault
+                        color: {
+                            if (model.isPendingSave) return Theme.infoSurface
+                            if (model.hasSuggestion) return Theme.warningSurface
+                            if (model.isBrandMissing || model.editedBrand === "Brand Not Found") return Theme.dangerSurface
+                            return Theme.successSurface
+                        }
+                        border.color: {
+                            if (model.isPendingSave) return Theme.infoBorder
+                            if (model.hasSuggestion) return Theme.warningBorder
+                            if (model.isBrandMissing || model.editedBrand === "Brand Not Found") return Theme.dangerBorder
+                            return Theme.successBorder
+                        }
                         border.width: 1
 
-                        RowLayout {
+                        Text {
                             anchors.centerIn: parent
-                            spacing: Theme.space4
-
-                            Image {
-                                width: 10
-                                height: 10
-                                source: {
-                                    if (model.isPendingSave) return Theme.isDarkMode ? "icons/edit_white.svg" : "icons/edit.svg";
-                                    if (model.hasSuggestion) return Theme.isDarkMode ? "icons/zap_white.svg" : "icons/zap.svg";
-                                    if (model.isBrandMissing || model.editedBrand === "Brand Not Found") return Theme.isDarkMode ? "icons/alert_white.svg" : "icons/alert.svg";
-                                    return Theme.isDarkMode ? "icons/check_white.svg" : "icons/check.svg";
-                                }
-                                sourceSize.width: 20
-                                sourceSize.height: 20
-                                opacity: 0.8
-                            }
-
-                            Text {
-                                text: model.statusString
-                                font.family: Theme.fontFamily
-                                font.pixelSize: 10
-                                font.weight: Font.DemiBold
-                                color: Theme.textPrimary
+                            text: model.statusString
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                            color: {
+                                if (model.isPendingSave) return Theme.info
+                                if (model.hasSuggestion) return Theme.warning
+                                if (model.isBrandMissing || model.editedBrand === "Brand Not Found") return Theme.danger
+                                return Theme.success
                             }
                         }
                     }
 
-                    // Thumbnail Preview (36x20)
+                    // Thumbnail Preview
                     Rectangle {
-                        Layout.preferredWidth: 46
-                        Layout.preferredHeight: 26
+                        Layout.preferredWidth: 56
+                        Layout.preferredHeight: 32
+                        Layout.alignment: Qt.AlignVCenter
                         radius: Theme.radiusXs
-                        color: Theme.bgApp
+                        color: Theme.bgInput
+                        border.color: Theme.borderSubtle
+                        border.width: 1
                         clip: true
 
                         Image {
                             anchors.fill: parent
-                            source: model.previewUrl ? (model.previewUrl + "?t=" + appController.previewReloadToken) : ""
+                            source: model.previewUrl ? model.previewUrl : ""
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
-                            cache: false
-                            sourceSize.width: 92
-                            sourceSize.height: 52
+                            cache: true
+                            sourceSize.width: 112
+                            sourceSize.height: 64
                         }
                     }
 
                     // Car Name
                     Text {
                         Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
                         text: model.name || model.folderName
                         color: Theme.textPrimary
                         font.family: Theme.fontFamily
@@ -196,7 +208,8 @@ Rectangle {
 
                     // Folder Name
                     Text {
-                        Layout.preferredWidth: 160
+                        Layout.preferredWidth: 180
+                        Layout.alignment: Qt.AlignVCenter
                         text: model.folderName
                         color: Theme.textMuted
                         font.family: Theme.fontFamilyMono
@@ -206,19 +219,20 @@ Rectangle {
 
                     // Inline Brand Box
                     Rectangle {
-                        Layout.preferredWidth: 140
-                        Layout.preferredHeight: 28
+                        Layout.preferredWidth: 156
+                        Layout.preferredHeight: 32
+                        Layout.alignment: Qt.AlignVCenter
                         radius: Theme.radiusSm
                         color: Theme.bgInput
                         border.color: tableBrandInput.activeFocus ? Theme.borderFocus : Theme.borderDefault
-                        border.width: tableBrandInput.activeFocus ? 2 : 1
+                        border.width: 1
                         clip: true
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: Theme.space6
-                            anchors.rightMargin: Theme.space6
-                            spacing: Theme.space4
+                            anchors.leftMargin: Theme.space8
+                            anchors.rightMargin: Theme.space8
+                            spacing: Theme.space6
 
                             Image {
                                 Layout.preferredWidth: 16
@@ -230,6 +244,7 @@ Rectangle {
                                 fillMode: Image.PreserveAspectFit
                                 visible: source != "" && source != undefined
                                 asynchronous: true
+                                cache: true
                             }
 
                             TextInput {
@@ -239,9 +254,10 @@ Rectangle {
                                 text: model.editedBrand !== "" ? model.editedBrand : model.brand
                                 color: text === "Brand Not Found" ? Theme.dangerText : Theme.textPrimary
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 11
+                                font.pixelSize: 12
                                 verticalAlignment: Text.AlignVCenter
                                 selectByMouse: true
+                                clip: true
                                 onEditingFinished: {
                                     if (text !== model.brand) {
                                         carModel.setEditedBrand(index, text)
@@ -258,24 +274,26 @@ Rectangle {
 
                     // Inline Country Box
                     Rectangle {
-                        Layout.preferredWidth: 120
-                        Layout.preferredHeight: 28
+                        Layout.preferredWidth: 132
+                        Layout.preferredHeight: 32
+                        Layout.alignment: Qt.AlignVCenter
                         radius: Theme.radiusSm
                         color: Theme.bgInput
                         border.color: tableCountryInput.activeFocus ? Theme.borderFocus : Theme.borderDefault
-                        border.width: tableCountryInput.activeFocus ? 2 : 1
+                        border.width: 1
 
                         TextInput {
                             id: tableCountryInput
                             anchors.fill: parent
-                            anchors.leftMargin: Theme.space6
-                            anchors.rightMargin: Theme.space6
+                            anchors.leftMargin: Theme.space8
+                            anchors.rightMargin: Theme.space8
                             text: model.editedCountry !== "" ? model.editedCountry : model.country
                             color: text === "Unknown" ? Theme.dangerText : Theme.textPrimary
                             font.family: Theme.fontFamily
-                            font.pixelSize: 11
+                            font.pixelSize: 12
                             verticalAlignment: Text.AlignVCenter
                             selectByMouse: true
+                            clip: true
                             onEditingFinished: {
                                 if (text !== model.country) {
                                     carModel.setEditedCountry(index, text)
@@ -284,209 +302,90 @@ Rectangle {
                         }
                     }
 
-                    // Row Action Button (Monochrome Save / Apply button)
-                    Item {
-                        Layout.preferredWidth: 80
-                        Layout.preferredHeight: 28
+                    // Row Actions (Save / Apply + Open Folder)
+                    Row {
+                        Layout.preferredWidth: 110
+                        Layout.alignment: Qt.AlignVCenter
+                        spacing: Theme.space6
+                        layoutDirection: Qt.RightToLeft
 
-                        // Save Pending Button
+                        Rectangle {
+                            width: 30
+                            height: 30
+                            radius: Theme.radiusSm
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: rowOpenHover.containsMouse ? Theme.bgHover : Theme.bgInput
+                            border.color: Theme.borderDefault
+                            border.width: 1
+
+                            Image {
+                                anchors.centerIn: parent
+                                width: 13
+                                height: 13
+                                source: Theme.isDarkMode ? "icons/open_white.svg" : "icons/open.svg"
+                                sourceSize.width: 26
+                                sourceSize.height: 26
+                            }
+
+                            MouseArea {
+                                id: rowOpenHover
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: carModel.openFolder(index)
+                                ToolTip.visible: containsMouse
+                                ToolTip.text: "Open folder"
+                            }
+                        }
+
                         Button {
-                            anchors.fill: parent
+                            implicitWidth: 72
+                            implicitHeight: 30
                             padding: 0
+                            anchors.verticalCenter: parent.verticalCenter
                             visible: model.isPendingSave
                             background: Rectangle {
                                 radius: Theme.radiusSm
                                 color: parent.down ? Theme.primaryPressed : (parent.hovered ? Theme.primaryHover : Theme.primary)
-                                border.color: Theme.borderDefault
-                                border.width: 1
                             }
-                            contentItem: Text {
-                                text: "Save"
-                                color: Theme.primaryText
-                                font.family: Theme.fontFamily
-                                font.pixelSize: 11
-                                font.weight: Font.DemiBold
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
+                            contentItem: Item {
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "Save"
+                                    color: Theme.primaryText
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: 11
+                                    font.weight: Font.DemiBold
+                                }
                             }
                             onClicked: carModel.saveCar(index)
                         }
 
-                        // Apply Suggestion Button
                         Button {
-                            anchors.fill: parent
+                            implicitWidth: 72
+                            implicitHeight: 30
                             padding: 0
+                            anchors.verticalCenter: parent.verticalCenter
                             visible: !model.isPendingSave && model.hasSuggestion
                             background: Rectangle {
                                 radius: Theme.radiusSm
-                                color: parent.hovered ? Theme.bgCardHover : Theme.bgSurface
-                                border.color: Theme.borderDefault
+                                color: parent.hovered ? Theme.bgHover : Theme.warningSurface
+                                border.color: Theme.warningBorder
                                 border.width: 1
                             }
-                            contentItem: RowLayout {
-                                anchors.centerIn: parent
-                                spacing: Theme.space4
-                                Image {
-                                    width: 10
-                                    height: 10
-                                    source: Theme.isDarkMode ? "icons/zap_white.svg" : "icons/zap.svg"
-                                    sourceSize.width: 20
-                                    sourceSize.height: 20
-                                }
+                            contentItem: Item {
                                 Text {
+                                    anchors.centerIn: parent
                                     text: "Apply"
                                     color: Theme.textPrimary
                                     font.family: Theme.fontFamily
                                     font.pixelSize: 11
-                                    font.weight: Font.Medium
+                                    font.weight: Font.DemiBold
                                 }
                             }
                             onClicked: carModel.applySuggestion(index)
                         }
                     }
-                }
-            }
-
-        }
-
-        // Pagination Footer Bar
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 44
-            color: Theme.bgSurface
-            border.color: Theme.borderSubtle
-            border.width: 1
-
-            RowLayout {
-                anchors.centerIn: parent
-                spacing: Theme.space4
-
-                // Previous button
-                Button {
-                    padding: 0
-                    enabled: carModel.currentPage > 1
-                    background: Rectangle {
-                        implicitWidth: 32
-                        implicitHeight: 32
-                        radius: Theme.radiusSm
-                        color: parent.hovered && parent.enabled ? Theme.bgHover : "transparent"
-                    }
-                    contentItem: Text {
-                        text: "‹"
-                        color: parent.enabled ? Theme.textPrimary : Theme.textDisabled
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 16
-                        font.weight: Font.Bold
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
-                    onClicked: {
-                        carModel.prevPage();
-                        tableView.positionViewAtIndex(0, ListView.Beginning);
-                    }
-                }
-
-                // Page number buttons
-                Repeater {
-                    model: {
-                        var pages = [];
-                        var tp = carModel.totalPages;
-                        var cp = carModel.currentPage;
-                        if (tp <= 7) {
-                            for (var i = 1; i <= tp; i++) pages.push(i);
-                        } else {
-                            pages.push(1);
-                            if (cp > 3) pages.push(-1);
-                            var start = Math.max(2, cp - 1);
-                            var end = Math.min(tp - 1, cp + 1);
-                            if (cp <= 3) { start = 2; end = 4; }
-                            if (cp >= tp - 2) { start = tp - 3; end = tp - 1; }
-                            for (var j = start; j <= end; j++) pages.push(j);
-                            if (cp < tp - 2) pages.push(-2);
-                            pages.push(tp);
-                        }
-                        return pages;
-                    }
-
-                    delegate: Item {
-                        width: 32
-                        height: 32
-                        readonly property int pageNum: modelData
-
-                        Text {
-                            anchors.centerIn: parent
-                            visible: pageNum < 0
-                            text: "…"
-                            color: Theme.textMuted
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 12
-                        }
-
-                        Button {
-                            anchors.fill: parent
-                            visible: pageNum > 0
-                            padding: 0
-                            background: Rectangle {
-                                radius: Theme.radiusSm
-                                color: {
-                                    if (pageNum === carModel.currentPage) return Theme.primary;
-                                    if (parent.hovered) return Theme.bgHover;
-                                    return "transparent";
-                                }
-                            }
-                            contentItem: Text {
-                                text: pageNum > 0 ? String(pageNum) : ""
-                                color: pageNum === carModel.currentPage ? Theme.primaryText : Theme.textSecondary
-                                font.family: Theme.fontFamily
-                                font.pixelSize: 12
-                                font.weight: pageNum === carModel.currentPage ? Font.Bold : Font.Medium
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            onClicked: {
-                                carModel.goToPage(pageNum);
-                                tableView.positionViewAtIndex(0, ListView.Beginning);
-                            }
-                        }
-                    }
-                }
-
-                // Next button
-                Button {
-                    padding: 0
-                    enabled: carModel.currentPage < carModel.totalPages
-                    background: Rectangle {
-                        implicitWidth: 32
-                        implicitHeight: 32
-                        radius: Theme.radiusSm
-                        color: parent.hovered && parent.enabled ? Theme.bgHover : "transparent"
-                    }
-                    contentItem: Text {
-                        text: "›"
-                        color: parent.enabled ? Theme.textPrimary : Theme.textDisabled
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 16
-                        font.weight: Font.Bold
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
-                    onClicked: {
-                        carModel.nextPage();
-                        tableView.positionViewAtIndex(0, ListView.Beginning);
-                    }
-                }
-
-                Text {
-                    leftPadding: Theme.space12
-                    text: {
-                        if (carModel.filteredCount === 0) return "0 cars";
-                        var start = (carModel.currentPage - 1) * carModel.pageSize + 1;
-                        var end = Math.min(carModel.currentPage * carModel.pageSize, carModel.filteredCount);
-                        return "Showing " + start + "–" + end + " of " + carModel.filteredCount;
-                    }
-                    color: Theme.textMuted
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 11
                 }
             }
         }

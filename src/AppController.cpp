@@ -7,6 +7,21 @@
 #include <QStandardPaths>
 #include <QProcess>
 #include <QDesktopServices>
+#include <QWindow>
+
+#ifdef _WIN32
+#include <windows.h>
+#include <dwmapi.h>
+#ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
+#define DWMWA_USE_IMMERSIVE_DARK_MODE 20
+#endif
+#ifndef DWMWA_CAPTION_COLOR
+#define DWMWA_CAPTION_COLOR 35
+#endif
+#ifndef DWMWA_TEXT_COLOR
+#define DWMWA_TEXT_COLOR 36
+#endif
+#endif
 
 namespace acbo {
 
@@ -267,6 +282,27 @@ void AppController::checkForUpdates(bool silent) {
     if (m_updateManager) {
         m_updateManager->checkForUpdates(silent);
     }
+}
+
+void AppController::updateWindowTitleBar(QWindow* window, bool isDarkMode) {
+#ifdef _WIN32
+    if (!window) return;
+    HWND hwnd = reinterpret_cast<HWND>(window->winId());
+    if (!hwnd) return;
+
+    BOOL useDark = isDarkMode ? TRUE : FALSE;
+    DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &useDark, sizeof(useDark));
+
+    // Match Theme.bgSurface (#111113 dark, #FFFFFF light)
+    COLORREF captionColor = isDarkMode ? RGB(0x11, 0x11, 0x13) : RGB(0xFF, 0xFF, 0xFF);
+    DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, &captionColor, sizeof(captionColor));
+
+    COLORREF textColor = isDarkMode ? RGB(0xF4, 0xF4, 0xF5) : RGB(0x09, 0x09, 0x0B);
+    DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, &textColor, sizeof(textColor));
+#else
+    Q_UNUSED(window);
+    Q_UNUSED(isDarkMode);
+#endif
 }
 
 } // namespace acbo

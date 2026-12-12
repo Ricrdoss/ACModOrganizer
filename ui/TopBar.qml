@@ -4,95 +4,78 @@ import QtQuick.Layouts
 
 Rectangle {
     id: root
-    height: 48
+    height: 58
     color: Theme.bgSurface
-    border.color: Theme.borderSubtle
-    border.width: 1
 
     signal browseRequested()
     signal scanRequested()
     signal saveAllRequested()
+    signal applyAllRequested()
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: Theme.space16
-        anchors.rightMargin: Theme.space16
+        anchors.leftMargin: Theme.space20
+        anchors.rightMargin: Theme.space20
         spacing: Theme.space12
 
-        // App Brand & Logo
-        RowLayout {
+        // App Brand
+        Row {
             spacing: Theme.space8
             Layout.alignment: Qt.AlignVCenter
 
-            Rectangle {
-                width: 28
-                height: 28
-                radius: Theme.radiusSm
-                color: Theme.primarySurface
-                border.color: Theme.primaryBorder
-                border.width: 1
-
-                Image {
-                    anchors.centerIn: parent
-                    width: 14
-                    height: 14
-                    source: Theme.isDarkMode ? "icons/car_white.svg" : "icons/car.svg"
-                    sourceSize.width: 28
-                    sourceSize.height: 28
-                }
+            Image {
+                width: 32
+                height: 32
+                source: "icons/app_icon.svg"
+                sourceSize.width: 64
+                sourceSize.height: 64
+                anchors.verticalCenter: parent.verticalCenter
             }
 
             Text {
-                text: "Assetto Corsa"
+                text: "AC Mod Organizer"
                 font.family: Theme.fontFamilyDisplay
-                font.pixelSize: 13
-                font.weight: Font.Bold
+                font.pixelSize: 15
+                font.weight: Font.DemiBold
                 color: Theme.textPrimary
-            }
-
-            Text {
-                text: "Mod Organizer"
-                font.family: Theme.fontFamily
-                font.pixelSize: 12
-                color: Theme.textSecondary
+                anchors.verticalCenter: parent.verticalCenter
             }
         }
 
-        // Vertical Divider
-        Rectangle {
-            width: 1
-            height: 20
-            color: Theme.borderSubtle
-        }
+        Item { width: 8 }
 
-        // Directory Path Picker Input (Fluent Input Bar)
+        // Unified Directory Input Pill
         Rectangle {
             Layout.fillWidth: true
-            Layout.maximumWidth: 520
-            height: 32
+            Layout.maximumWidth: 580
+            height: 36
             radius: Theme.radiusSm
             color: Theme.bgInput
-            border.color: pathInput.activeFocus ? Theme.borderFocus : (pathArea.containsMouse ? Theme.borderHover : Theme.borderDefault)
-            border.width: pathInput.activeFocus ? 2 : 1
+            border.color: pathInput.activeFocus ? Theme.borderFocus : (pathHover.hovered ? Theme.borderHover : Theme.borderDefault)
+            border.width: 1
+
+            HoverHandler { id: pathHover }
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: Theme.space8
+                anchors.leftMargin: Theme.space12
                 anchors.rightMargin: Theme.space4
                 spacing: Theme.space8
 
                 Image {
+                    Layout.alignment: Qt.AlignVCenter
                     width: 14
                     height: 14
                     source: Theme.isDarkMode ? "icons/folder_white.svg" : "icons/folder.svg"
                     sourceSize.width: 28
                     sourceSize.height: 28
-                    opacity: 0.8
+                    opacity: 0.7
                 }
 
                 TextInput {
                     id: pathInput
                     Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
                     text: appController.carsDir
                     color: Theme.textPrimary
                     font.family: Theme.fontFamilyMono
@@ -105,162 +88,179 @@ Rectangle {
                     Text {
                         anchors.fill: parent
                         visible: !pathInput.text && !pathInput.activeFocus
-                        text: "Path to content/cars..."
+                        text: "Select Assetto Corsa content/cars folder"
                         color: Theme.textMuted
                         font.family: Theme.fontFamily
-                        font.pixelSize: 11
+                        font.pixelSize: 12
                         verticalAlignment: Text.AlignVCenter
                     }
                 }
 
-                // Browse Button
                 Button {
                     id: browseBtn
+                    Layout.alignment: Qt.AlignVCenter
                     implicitWidth: 68
-                    implicitHeight: 24
+                    implicitHeight: 28
                     padding: 0
                     background: Rectangle {
-                        radius: Theme.radiusSm
+                        radius: Theme.radiusXs
                         color: browseBtn.down ? Theme.bgActive : (browseBtn.hovered ? Theme.bgHover : Theme.bgCard)
                         border.color: Theme.borderDefault
                         border.width: 1
                     }
-                    contentItem: Text {
-                        text: "Browse"
-                        color: Theme.textPrimary
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 11
-                        font.weight: Font.Medium
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
+                    contentItem: Item {
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Browse"
+                            color: Theme.textPrimary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 11
+                            font.weight: Font.Medium
+                        }
                     }
                     onClicked: root.browseRequested()
                 }
             }
-
-            MouseArea {
-                id: pathArea
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.IBeamCursor
-                acceptedButtons: Qt.NoButton
-            }
         }
 
-        // Primary Scan Button
+        // Primary Scan Button (Pixel-exact centered icon + text)
         Button {
             id: scanBtn
-            implicitHeight: 32
-            implicitWidth: 116
+            Layout.alignment: Qt.AlignVCenter
+            implicitHeight: 36
+            implicitWidth: scanRow.implicitWidth + 28
             padding: 0
             enabled: !appController.isScanning && appController.carsDir !== ""
             background: Rectangle {
                 radius: Theme.radiusSm
                 color: {
-                    if (!scanBtn.enabled) return Theme.bgHover;
-                    if (scanBtn.down) return Theme.primaryPressed;
-                    return scanBtn.hovered ? Theme.primaryHover : Theme.primary;
+                    if (!scanBtn.enabled) return Theme.bgHover
+                    if (scanBtn.down) return Theme.primaryPressed
+                    return scanBtn.hovered ? Theme.primaryHover : Theme.primary
                 }
-                border.color: Theme.borderDefault
-                border.width: 1
             }
-            contentItem: RowLayout {
-                spacing: Theme.space6
-                Item { Layout.fillWidth: true }
-                Image {
-                    Layout.alignment: Qt.AlignVCenter
-                    width: 13
-                    height: 13
-                    source: Theme.isDarkMode ? "icons/refresh_dark.svg" : "icons/refresh_white.svg"
-                    sourceSize.width: 26
-                    sourceSize.height: 26
+            contentItem: Item {
+                Row {
+                    id: scanRow
+                    anchors.centerIn: parent
+                    spacing: Theme.space6
+
+                    Image {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 14
+                        height: 14
+                        source: {
+                            if (!scanBtn.enabled) return Theme.isDarkMode ? "icons/refresh_white.svg" : "icons/refresh_dark.svg"
+                            return Theme.isDarkMode ? "icons/refresh_dark.svg" : "icons/refresh_white.svg"
+                        }
+                        sourceSize.width: 28
+                        sourceSize.height: 28
+                        opacity: scanBtn.enabled ? 1.0 : 0.45
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: appController.isScanning ? "Scanning..." : "Scan Cars"
+                        color: scanBtn.enabled ? Theme.primaryText : Theme.textMuted
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                    }
                 }
-                Text {
-                    Layout.alignment: Qt.AlignVCenter
-                    verticalAlignment: Text.AlignVCenter
-                    text: appController.isScanning ? "Scanning..." : "Scan Cars"
-                    color: Theme.primaryText
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 12
-                    font.weight: Font.DemiBold
-                }
-                Item { Layout.fillWidth: true }
             }
             onClicked: root.scanRequested()
         }
 
-
-
         Item { Layout.fillWidth: true }
 
-        // View Mode Switcher (Grid vs Table)
-        Rectangle {
-            implicitHeight: 32
-            implicitWidth: 72
-            radius: Theme.radiusSm
-            color: Theme.bgInput
-            border.color: Theme.borderDefault
-            border.width: 1
-
-            RowLayout {
-                anchors.fill: parent
-                spacing: 0
-
-                // Grid Button
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    radius: Theme.radiusSm
-                    color: !Theme.isTableView ? Theme.bgActive : "transparent"
-
-                    Image {
-                        anchors.centerIn: parent
-                        width: 14
-                        height: 14
-                        source: Theme.isDarkMode ? "icons/grid_white.svg" : "icons/grid.svg"
-                        sourceSize.width: 28
-                        sourceSize.height: 28
-                        opacity: !Theme.isTableView ? 1.0 : 0.5
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: Theme.isTableView = false
-                    }
-                }
-
-                // Table Button
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    radius: Theme.radiusSm
-                    color: Theme.isTableView ? Theme.bgActive : "transparent"
+        // Apply All Suggestions
+        Button {
+            id: applyAllBtn
+            Layout.alignment: Qt.AlignVCenter
+            implicitHeight: 36
+            implicitWidth: applyRow.implicitWidth + 24
+            padding: 0
+            visible: carModel.detectedCount > 0 && !appController.isScanning
+            background: Rectangle {
+                radius: Theme.radiusSm
+                color: applyAllBtn.down ? Theme.bgActive : (applyAllBtn.hovered ? Theme.bgHover : Theme.warningSurface)
+                border.color: Theme.warningBorder
+                border.width: 1
+            }
+            contentItem: Item {
+                Row {
+                    id: applyRow
+                    anchors.centerIn: parent
+                    spacing: Theme.space6
 
                     Image {
-                        anchors.centerIn: parent
-                        width: 14
-                        height: 14
-                        source: Theme.isDarkMode ? "icons/table_white.svg" : "icons/table.svg"
-                        sourceSize.width: 28
-                        sourceSize.height: 28
-                        opacity: Theme.isTableView ? 1.0 : 0.5
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 13
+                        height: 13
+                        source: Theme.isDarkMode ? "icons/zap_white.svg" : "icons/zap.svg"
+                        sourceSize.width: 26
+                        sourceSize.height: 26
                     }
 
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: Theme.isTableView = true
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Apply All (" + carModel.detectedCount + ")"
+                        color: Theme.textPrimary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
                     }
                 }
             }
+            onClicked: root.applyAllRequested()
         }
 
-        // Theme Toggle Button (Light/Dark mode)
+        // Save All Pending
+        Button {
+            id: saveAllBtn
+            Layout.alignment: Qt.AlignVCenter
+            implicitHeight: 36
+            implicitWidth: saveRow.implicitWidth + 24
+            padding: 0
+            visible: carModel.pendingCount > 0 && !appController.isScanning
+            background: Rectangle {
+                radius: Theme.radiusSm
+                color: saveAllBtn.down ? Theme.primaryPressed : (saveAllBtn.hovered ? Theme.primaryHover : Theme.primary)
+            }
+            contentItem: Item {
+                Row {
+                    id: saveRow
+                    anchors.centerIn: parent
+                    spacing: Theme.space6
+
+                    Image {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 13
+                        height: 13
+                        source: Theme.isDarkMode ? "icons/save_dark.svg" : "icons/save_white.svg"
+                        sourceSize.width: 26
+                        sourceSize.height: 26
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Save All (" + carModel.pendingCount + ")"
+                        color: Theme.primaryText
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                    }
+                }
+            }
+            onClicked: root.saveAllRequested()
+        }
+
+        // Theme Toggle
         Button {
             id: themeToggleBtn
-            implicitWidth: 32
-            implicitHeight: 32
+            Layout.alignment: Qt.AlignVCenter
+            implicitWidth: 36
+            implicitHeight: 36
             padding: 0
             background: Rectangle {
                 radius: Theme.radiusSm
@@ -271,53 +271,16 @@ Rectangle {
             contentItem: Item {
                 Image {
                     anchors.centerIn: parent
-                    width: 14
-                    height: 14
+                    width: 15
+                    height: 15
                     source: Theme.isDarkMode ? "icons/sun_white.svg" : "icons/moon.svg"
-                    sourceSize.width: 28
-                    sourceSize.height: 28
+                    sourceSize.width: 30
+                    sourceSize.height: 30
                 }
             }
+            ToolTip.visible: hovered
+            ToolTip.text: Theme.isDarkMode ? "Switch to light mode" : "Switch to dark mode"
             onClicked: Theme.toggleTheme()
-        }
-
-        // Save All Changes Button (Monochrome contrast button)
-        Button {
-            id: saveAllBtn
-            implicitHeight: 32
-            padding: 0
-            visible: carModel.pendingCount > 0
-            background: Rectangle {
-                implicitWidth: saveLayout.implicitWidth + 24
-                radius: Theme.radiusSm
-                color: saveAllBtn.down ? Theme.primaryPressed : (saveAllBtn.hovered ? Theme.primaryHover : Theme.primary)
-                border.color: Theme.borderDefault
-                border.width: 1
-            }
-            contentItem: RowLayout {
-                id: saveLayout
-                spacing: Theme.space6
-                Item { Layout.fillWidth: true }
-                Image {
-                    Layout.alignment: Qt.AlignVCenter
-                    width: 13
-                    height: 13
-                    source: Theme.isDarkMode ? "icons/save_dark.svg" : "icons/save_white.svg"
-                    sourceSize.width: 26
-                    sourceSize.height: 26
-                }
-                Text {
-                    Layout.alignment: Qt.AlignVCenter
-                    verticalAlignment: Text.AlignVCenter
-                    text: "Save All (" + carModel.pendingCount + ")"
-                    color: Theme.primaryText
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 12
-                    font.weight: Font.DemiBold
-                }
-                Item { Layout.fillWidth: true }
-            }
-            onClicked: root.saveAllRequested()
         }
     }
 }

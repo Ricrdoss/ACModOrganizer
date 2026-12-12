@@ -165,9 +165,10 @@ void CarListModel::clear() {
 }
 
 void CarListModel::setSearchText(const QString& text) {
-    if (m_searchText == text) return;
+    const QString trimmed = text.trimmed();
+    if (m_searchText == trimmed) return;
     beginResetModel();
-    m_searchText = text.trimmed();
+    m_searchText = trimmed;
     recomputeFilteredIndices();
     m_currentPage = 1;
     endResetModel();
@@ -192,6 +193,24 @@ int CarListModel::detectedCount() const { return m_detectedCount; }
 int CarListModel::pendingCount() const { return m_pendingCount; }
 int CarListModel::savedCount() const { return m_savedCount; }
 
+namespace {
+bool containsCaseInsensitive(std::string_view haystack, const QString& needle, const std::string& needleUtf8Lower, bool isAscii) {
+    if (haystack.empty()) return false;
+    if (isAscii) {
+        if (haystack.size() < needleUtf8Lower.size()) return false;
+        auto it = std::search(
+            haystack.begin(), haystack.end(),
+            needleUtf8Lower.begin(), needleUtf8Lower.end(),
+            [](char ch1, char ch2) {
+                return static_cast<char>(std::tolower(static_cast<unsigned char>(ch1))) == ch2;
+            });
+        return it != haystack.end();
+    }
+    return QString::fromUtf8(haystack.data(), static_cast<qsizetype>(haystack.size()))
+        .contains(needle, Qt::CaseInsensitive);
+}
+} // namespace
+
 bool CarListModel::passesFilter(const CarItem& car) const {
     // Mode filtering
     switch (m_filterMode) {
@@ -214,14 +233,16 @@ bool CarListModel::passesFilter(const CarItem& car) const {
 
     // Search query filtering
     if (!m_searchText.isEmpty()) {
-        const QString q = m_searchText.toLower();
-        const QString name = QString::fromStdString(car.name).toLower();
-        const QString folder = QString::fromStdString(car.folderName).toLower();
-        const QString brand = QString::fromStdString(car.brand).toLower();
-        const QString country = QString::fromStdString(car.country).toLower();
-        const QString author = QString::fromStdString(car.author).toLower();
+        std::string needleLower = m_searchText.toLower().toStdString();
+        bool isAscii = std::all_of(needleLower.begin(), needleLower.end(), [](unsigned char c) { return c < 128; });
 
-        if (!name.contains(q) && !folder.contains(q) && !brand.contains(q) && !country.contains(q) && !author.contains(q)) {
+        if (!containsCaseInsensitive(car.name, m_searchText, needleLower, isAscii) &&
+            !containsCaseInsensitive(car.folderName, m_searchText, needleLower, isAscii) &&
+            !containsCaseInsensitive(car.brand, m_searchText, needleLower, isAscii) &&
+            !containsCaseInsensitive(car.editedBrand, m_searchText, needleLower, isAscii) &&
+            !containsCaseInsensitive(car.country, m_searchText, needleLower, isAscii) &&
+            !containsCaseInsensitive(car.editedCountry, m_searchText, needleLower, isAscii) &&
+            !containsCaseInsensitive(car.author, m_searchText, needleLower, isAscii)) {
             return false;
         }
     }
@@ -231,6 +252,7 @@ bool CarListModel::passesFilter(const CarItem& car) const {
 
 void CarListModel::recomputeFilteredIndices() {
     m_filteredIndices.clear();
+    m_filteredIndices.reserve(m_allCars.size());
     for (size_t i = 0; i < m_allCars.size(); ++i) {
         if (passesFilter(m_allCars[i])) {
             m_filteredIndices.push_back(i);

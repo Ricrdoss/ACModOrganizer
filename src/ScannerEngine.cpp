@@ -6,6 +6,8 @@
 #include <filesystem>
 #include <fstream>
 #include <regex>
+#include <thread>
+#include <atomic>
 
 namespace acbo {
 
@@ -23,9 +25,12 @@ inline std::filesystem::path utf8ToPath(const std::string& s) {
 }
 
 std::string findCarPreview(const std::filesystem::path& carFolder) {
-    static const std::vector<std::string> exts = {
-        ".png", ".jpg", ".jpeg", ".PNG", ".JPG", ".JPEG"
-    };
+    // NTFS on Windows is case-insensitive; avoid redundant syscalls for uppercase extensions
+#ifdef _WIN32
+    static const std::vector<std::string> exts = { ".png", ".jpg", ".jpeg" };
+#else
+    static const std::vector<std::string> exts = { ".png", ".jpg", ".jpeg", ".PNG", ".JPG", ".JPEG" };
+#endif
 
     std::error_code ec;
 
@@ -74,9 +79,11 @@ std::string findCarPreview(const std::filesystem::path& carFolder) {
 }
 
 std::string findCarBadge(const std::filesystem::path& carFolder) {
-    static const std::vector<std::string> exts = {
-        ".png", ".PNG", ".jpg", ".jpeg", ".JPG", ".JPEG"
-    };
+#ifdef _WIN32
+    static const std::vector<std::string> exts = { ".png", ".jpg", ".jpeg" };
+#else
+    static const std::vector<std::string> exts = { ".png", ".PNG", ".jpg", ".jpeg", ".JPG", ".JPEG" };
+#endif
     std::error_code ec;
 
     std::filesystem::path uiDir = carFolder / "ui";
@@ -152,14 +159,22 @@ void ScannerEngine::startScan(const QString& directoryPath) {
 }
 
 bool ScannerEngine::parseCarJson(const std::filesystem::path& jsonPath, CarItem& car) {
-    std::ifstream file(jsonPath, std::ios::binary);
+    std::ifstream file(jsonPath, std::ios::binary | std::ios::ate);
     if (!file.is_open()) {
         car.isValidJson = false;
         car.parseError = "Could not open file";
         return false;
     }
 
-    std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    const std::streamsize fileSize = file.tellg();
+    std::string content;
+    if (fileSize > 0) {
+        content.resize(static_cast<size_t>(fileSize));
+        file.seekg(0, std::ios::beg);
+        if (!file.read(content.data(), fileSize)) {
+            content.clear();
+        }
+    }
     file.close();
 
     // Strip BOM if present
@@ -167,18 +182,18 @@ bool ScannerEngine::parseCarJson(const std::filesystem::path& jsonPath, CarItem&
         static_cast<unsigned char>(content[0]) == 0xEF &&
         static_cast<unsigned char>(content[1]) == 0xBB &&
         static_cast<unsigned char>(content[2]) == 0xBF) {
-        content = content.substr(3);
+        content.erase(0, 3);
     }
 
     std::string sanitized = JsonWriter::sanitizeJsonContent(content);
     json j = json::parse(sanitized, nullptr, false, true);
     if (j.is_discarded()) {
         // Resilient regex extraction fallback for malformed mod JSONs
-        std::regex nameRegex(R"RAW("name"\s*:\s*"((?:[^"\\]|\\.)*)")RAW");
-        std::regex brandRegex(R"RAW("brand"\s*:\s*"((?:[^"\\]|\\.)*)")RAW");
-        std::regex countryRegex(R"RAW("country"\s*:\s*"((?:[^"\\]|\\.)*)")RAW");
-        std::regex authorRegex(R"RAW("author"\s*:\s*"((?:[^"\\]|\\.)*)")RAW");
-        std::regex yearRegex(R"RAW("year"\s*:\s*"?([0-9]{4})"?)RAW");
+        static const std::regex nameRegex(R"RAW("name"\s*:\s*"((?:[^"\\]|\\.)*)")RAW");
+        static const std::regex brandRegex(R"RAW("brand"\s*:\s*"((?:[^"\\]|\\.)*)")RAW");
+        static const std::regex countryRegex(R"RAW("country"\s*:\s*"((?:[^"\\]|\\.)*)")RAW");
+        static const std::regex authorRegex(R"RAW("author"\s*:\s*"((?:[^"\\]|\\.)*)")RAW");
+        static const std::regex yearRegex(R"RAW("year"\s*:\s*"?([0-9]{4})"?)RAW");
         std::smatch m;
 
         if (std::regex_search(content, m, nameRegex)) car.name = m[1].str();
@@ -268,96 +283,124 @@ std::vector<CarItem> ScannerEngine::doScan(const QString& directoryPath) {
     emit scanStarted(total);
     LOG_INFO("Discovered " + std::to_string(total) + " candidate car folders in " + directoryPath.toStdString());
 
-    // Pass 2: Inspect each folder
-    results.reserve(subdirs.size());
-    int current = 0;
+    // Pass 2: Inspect folders in parallel (read-only on BrandDetector)
+    const size_t count = subdirs.size();
+    results.resize(count);
+    std::vector<bool> validItem(count, false);
 
-    for (const auto& carFolder : subdirs) {
-        if (m_cancelRequested) break;
-        current++;
+    std::atomic<size_t> nextIndex{0};
+    std::atomic<int> completed{0};
+    const unsigned int hwThreads = std::thread::hardware_concurrency();
+    const size_t workerCount = std::min<size_t>(std::max<unsigned int>(hwThreads, 2), std::max<size_t>(1, count));
 
-        try {
-            CarItem car;
-            car.folderName = pathToUtf8(carFolder.filename());
-            car.folderPath = pathToUtf8(carFolder);
+    auto worker = [&]() {
+        std::error_code localEc;
+        while (!m_cancelRequested) {
+            const size_t idx = nextIndex.fetch_add(1, std::memory_order_relaxed);
+            if (idx >= count) break;
 
-            // Check ui subdirectory and parse JSON
-            std::filesystem::path uiDir = carFolder / "ui";
-            std::filesystem::path jsonPath = uiDir / "ui_car.json";
+            const auto& carFolder = subdirs[idx];
+            try {
+                CarItem car;
+                car.folderName = pathToUtf8(carFolder.filename());
+                car.folderPath = pathToUtf8(carFolder);
 
-            if (std::filesystem::exists(jsonPath, ec) && !ec) {
-                car.jsonPath = pathToUtf8(jsonPath);
-                parseCarJson(jsonPath, car);
-            } else {
-                car.name = car.folderName;
-                car.brand = "";
-                car.country = "";
-                car.isValidJson = false;
-                car.parseError = "Missing ui/ui_car.json";
-            }
+                std::filesystem::path uiDir = carFolder / "ui";
+                std::filesystem::path jsonPath = uiDir / "ui_car.json";
 
-            // Comprehensive search for preview thumbnail (ui, skins, root, etc.)
-            car.previewPath = findCarPreview(carFolder);
-            car.badgePath = findCarBadge(carFolder);
-
-            // Initialize staging edit values
-            car.editedBrand = car.brand;
-            car.editedCountry = car.country;
-
-            // If car already has a valid brand, auto-populate origin country in memory without listing as a problem!
-            if (!car.isBrandMissing() && car.isCountryMissing() && m_detector) {
-                auto countryOpt = m_detector->getCountryForBrand(car.brand);
-                if (countryOpt.has_value()) {
-                    car.country = *countryOpt;
-                    car.editedCountry = *countryOpt;
+                if (std::filesystem::exists(jsonPath, localEc) && !localEc) {
+                    car.jsonPath = pathToUtf8(jsonPath);
+                    parseCarJson(jsonPath, car);
+                } else {
+                    car.name = car.folderName;
+                    car.isValidJson = false;
+                    car.parseError = "Missing ui/ui_car.json";
                 }
-            }
 
-            // Perform smart brand and country detection
-            if (m_detector) {
-                DetectionResult det = m_detector->detect(car);
-                if (det.matched) {
-                    car.suggestedBrand = det.brand;
-                    car.suggestedCountry = det.country;
-                    car.detectionConfidence = det.confidence;
-                    car.detectionReason = det.reason;
-                    car.hasSuggestion = true;
+                car.previewPath = findCarPreview(carFolder);
+                car.badgePath = findCarBadge(carFolder);
+                car.editedBrand = car.brand;
+                car.editedCountry = car.country;
 
-                    // Auto-stage suggestions so the card immediately reflects the detected brand and country!
-                    car.editedBrand = det.brand;
-                    car.editedCountry = det.country;
-                    car.isPendingSave = true;
+                if (!car.isBrandMissing() && car.isCountryMissing() && m_detector) {
+                    auto countryOpt = m_detector->getCountryForBrand(car.brand);
+                    if (countryOpt.has_value()) {
+                        car.country = *countryOpt;
+                        car.editedCountry = *countryOpt;
+                    }
+                }
+
+                if (m_detector) {
+                    DetectionResult det = m_detector->detect(car);
+                    if (det.matched) {
+                        car.suggestedBrand = det.brand;
+                        car.suggestedCountry = det.country;
+                        car.detectionConfidence = det.confidence;
+                        car.detectionReason = det.reason;
+                        car.hasSuggestion = true;
+                        car.editedBrand = det.brand;
+                        car.editedCountry = det.country;
+                        car.isPendingSave = true;
+                    } else if (car.isBrandMissing()) {
+                        car.editedBrand = "Brand Not Found";
+                        if (car.isCountryMissing()) {
+                            car.editedCountry = "Unknown";
+                        }
+                        car.isPendingSave = false;
+                    }
                 } else if (car.isBrandMissing()) {
-                    // When no brand or model was detected in name or files, mark as "Brand Not Found"
                     car.editedBrand = "Brand Not Found";
                     if (car.isCountryMissing()) {
                         car.editedCountry = "Unknown";
                     }
                     car.isPendingSave = false;
                 }
-            } else if (car.isBrandMissing()) {
-                car.editedBrand = "Brand Not Found";
-                if (car.isCountryMissing()) {
-                    car.editedCountry = "Unknown";
-                }
-                car.isPendingSave = false;
+
+                results[idx] = std::move(car);
+                validItem[idx] = true;
+            } catch (const std::exception& ex) {
+                LOG_WARN("Error inspecting car folder: " + std::string(ex.what()));
+            } catch (...) {
+                LOG_WARN("Unknown error inspecting car folder.");
             }
 
-            // Dynamically register discovered brand and badge into BrandDetector
-            if (m_detector && !car.isBrandMissing()) {
+            const int done = completed.fetch_add(1, std::memory_order_relaxed) + 1;
+            if (done % 50 == 0 || done == total) {
+                QString displayName = validItem[idx] ? QString::fromStdString(results[idx].name) : QString();
+                emit scanProgress(done, total, displayName);
+            }
+        }
+    };
+
+    if (workerCount <= 1 || count < 16) {
+        worker();
+    } else {
+        std::vector<std::thread> threads;
+        threads.reserve(workerCount);
+        for (size_t t = 0; t < workerCount; ++t) {
+            threads.emplace_back(worker);
+        }
+        for (auto& th : threads) {
+            th.join();
+        }
+    }
+
+    // Compact valid items in original order
+    std::vector<CarItem> compactResults;
+    compactResults.reserve(count);
+    for (size_t i = 0; i < count; ++i) {
+        if (validItem[i]) {
+            compactResults.push_back(std::move(results[i]));
+        }
+    }
+    results = std::move(compactResults);
+
+    // Register discovered brands single-threaded after parallel scan
+    if (m_detector) {
+        for (const auto& car : results) {
+            if (!car.isBrandMissing()) {
                 m_detector->registerDiscoveredBrand(car.brand, car.country, car.badgePath);
             }
-
-            results.push_back(std::move(car));
-        } catch (const std::exception& ex) {
-            LOG_WARN("Error inspecting car folder: " + std::string(ex.what()));
-        } catch (...) {
-            LOG_WARN("Unknown error inspecting car folder.");
-        }
-
-        if (current % 25 == 0 || current == total) {
-            QString displayName = results.empty() ? "" : QString::fromStdString(results.back().name);
-            emit scanProgress(current, total, displayName);
         }
     }
 

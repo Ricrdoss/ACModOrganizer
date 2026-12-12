@@ -30,7 +30,7 @@ int main(int argc, char* argv[]) {
     app.setApplicationDisplayName("Assetto Corsa Mod Organizer");
     app.setOrganizationName("ACModOrganizer");
     app.setOrganizationDomain("github.com/Ricrdoss/ACModOrganizer");
-    app.setWindowIcon(QIcon(":/qt/qml/ACBO/ui/icons/app_icon.ico"));
+    app.setWindowIcon(QIcon(":/qt/qml/ACBO/ui/icons/app_icon.svg"));
 
     // Use Basic or Fusion dark style for clean modern look
     QQuickStyle::setStyle("Basic");

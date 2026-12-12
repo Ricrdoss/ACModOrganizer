@@ -4,44 +4,130 @@ import QtQuick.Layouts
 
 Rectangle {
     id: root
-    width: 230
+    height: 50
     color: Theme.bgSurface
-    border.color: Theme.borderSubtle
-    border.width: 1
 
-    ColumnLayout {
+    function focusSearch() {
+        searchField.forceActiveFocus()
+        searchField.selectAll()
+    }
+
+    Timer {
+        id: searchDebounce
+        interval: 120
+        repeat: false
+        onTriggered: appController.searchText = searchField.text
+    }
+
+    RowLayout {
         anchors.fill: parent
-        anchors.margins: Theme.space12
-        spacing: Theme.space8
+        anchors.leftMargin: Theme.space20
+        anchors.rightMargin: Theme.space20
+        spacing: Theme.space12
 
-        // Search Input (Fluent 2 search box)
+        // Horizontal Filter Pill Tabs
+        Row {
+            Layout.alignment: Qt.AlignVCenter
+            spacing: Theme.space4
+
+            Repeater {
+                model: [
+                    { mode: 0, label: "All",           count: carModel.totalCount },
+                    { mode: 2, label: "Auto-Detected", count: carModel.detectedCount },
+                    { mode: 1, label: "Missing",       count: carModel.missingCount },
+                    { mode: 3, label: "Pending",       count: carModel.pendingCount },
+                    { mode: 4, label: "Verified",      count: carModel.savedCount }
+                ]
+
+                delegate: Rectangle {
+                    required property var modelData
+                    readonly property bool isSelected: appController.filterMode === modelData.mode
+
+                    implicitWidth: tabRow.implicitWidth + 20
+                    height: 32
+                    radius: Theme.radiusPill
+                    color: isSelected ? Theme.bgActive : (tabMouse.containsMouse ? Theme.bgHover : "transparent")
+                    border.color: isSelected ? Theme.borderHover : "transparent"
+                    border.width: 1
+
+                    Row {
+                        id: tabRow
+                        anchors.centerIn: parent
+                        spacing: Theme.space6
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: modelData.label
+                            color: isSelected ? Theme.textPrimary : Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 12
+                            font.weight: isSelected ? Font.DemiBold : Font.Medium
+                        }
+
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            implicitWidth: Math.max(20, countLbl.implicitWidth + 10)
+                            height: 18
+                            radius: Theme.radiusPill
+                            color: isSelected ? Theme.primary : Theme.bgInput
+
+                            Text {
+                                id: countLbl
+                                anchors.centerIn: parent
+                                text: modelData.count
+                                font.family: Theme.fontFamilyMono
+                                font.pixelSize: 10
+                                font.weight: Font.DemiBold
+                                color: isSelected ? Theme.primaryText : Theme.textSecondary
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        id: tabMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: appController.filterMode = modelData.mode
+                    }
+                }
+            }
+        }
+
+        Item { Layout.fillWidth: true }
+
+        // Search Input
         Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 34
-            radius: Theme.radiusSm
+            Layout.alignment: Qt.AlignVCenter
+            Layout.preferredWidth: 280
+            Layout.maximumWidth: 340
+            height: 34
+            radius: Theme.radiusPill
             color: Theme.bgInput
             border.color: searchField.activeFocus ? Theme.borderFocus : Theme.borderDefault
-            border.width: searchField.activeFocus ? 2 : 1
+            border.width: 1
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: Theme.space8
+                anchors.leftMargin: Theme.space12
                 anchors.rightMargin: Theme.space8
                 spacing: Theme.space8
 
                 Image {
+                    Layout.alignment: Qt.AlignVCenter
                     width: 14
                     height: 14
                     source: Theme.isDarkMode ? "icons/search_white.svg" : "icons/search.svg"
                     sourceSize.width: 28
                     sourceSize.height: 28
-                    opacity: 0.7
+                    opacity: 0.6
                 }
 
                 TextField {
                     id: searchField
                     Layout.fillWidth: true
-                    placeholderText: "Search cars, models..."
+                    Layout.alignment: Qt.AlignVCenter
+                    placeholderText: "Search cars, brands, folders... (Ctrl+F)"
                     placeholderTextColor: Theme.textMuted
                     color: Theme.textPrimary
                     font.family: Theme.fontFamily
@@ -51,29 +137,47 @@ Rectangle {
                     selectByMouse: true
                     text: appController.searchText
 
-                    onTextChanged: {
-                        appController.searchText = text
+                    onTextChanged: searchDebounce.restart()
+                    Keys.onEscapePressed: {
+                        text = ""
+                        appController.searchText = ""
+                        focus = false
                     }
                 }
 
+                // Pixel-exact centered clear button
                 Rectangle {
-                    width: 16
-                    height: 16
-                    radius: Theme.radiusFull
-                    color: Theme.bgHover
+                    Layout.alignment: Qt.AlignVCenter
+                    width: 18
+                    height: 18
+                    radius: Theme.radiusPill
+                    color: clearMouse.containsMouse ? Theme.bgHover : "transparent"
                     visible: searchField.text.length > 0
 
-                    Text {
+                    Canvas {
                         anchors.centerIn: parent
-                        text: "✕"
-                        font.pixelSize: 9
-                        color: Theme.textSecondary
+                        width: 8
+                        height: 8
+                        onPaint: {
+                            var ctx = getContext("2d")
+                            ctx.clearRect(0, 0, width, height)
+                            ctx.strokeStyle = Theme.textSecondary
+                            ctx.lineWidth = 1.5
+                            ctx.lineCap = "round"
+                            ctx.beginPath()
+                            ctx.moveTo(1, 1); ctx.lineTo(7, 7)
+                            ctx.moveTo(7, 1); ctx.lineTo(1, 7)
+                            ctx.stroke()
+                        }
                     }
 
                     MouseArea {
+                        id: clearMouse
                         anchors.fill: parent
+                        hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
+                            searchDebounce.stop()
                             searchField.text = ""
                             appController.searchText = ""
                         }
@@ -82,409 +186,72 @@ Rectangle {
             }
         }
 
-        // Section Title: VIEWS
-        Text {
-            Layout.topMargin: Theme.space8
-            Layout.leftMargin: Theme.space4
-            text: "FILTER BY STATUS"
-            color: Theme.textMuted
-            font.family: Theme.fontFamily
-            font.pixelSize: 10
-            font.weight: Font.DemiBold
-            font.letterSpacing: 0.6
-        }
-
-        // Navigation Items List
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Theme.space4
-
-            // Item 0: All Cars
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 36
-                radius: Theme.radiusSm
-                color: appController.filterMode === 0 ? Theme.bgActive : (item0Mouse.containsMouse ? Theme.bgHover : "transparent")
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.space8
-                    anchors.rightMargin: Theme.space8
-                    spacing: Theme.space8
-
-                    // Active left indicator bar
-                    Rectangle {
-                        width: 3
-                        height: 16
-                        radius: 2
-                        color: Theme.primary
-                        visible: appController.filterMode === 0
-                    }
-
-                    Image {
-                        width: 14
-                        height: 14
-                        source: Theme.isDarkMode ? "icons/car_white.svg" : "icons/car.svg"
-                        sourceSize.width: 28
-                        sourceSize.height: 28
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: "All Cars"
-                        color: appController.filterMode === 0 ? Theme.textPrimary : Theme.textSecondary
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 12
-                        font.weight: appController.filterMode === 0 ? Font.DemiBold : Font.Normal
-                    }
-
-                    // Count Badge
-                    Rectangle {
-                        implicitWidth: countText0.implicitWidth + 12
-                        implicitHeight: 20
-                        radius: Theme.radiusPill
-                        color: Theme.bgCard
-                        border.color: Theme.borderSubtle
-                        border.width: 1
-
-                        Text {
-                            id: countText0
-                            anchors.centerIn: parent
-                            text: carModel.totalCount
-                            font.family: Theme.fontFamilyMono
-                            font.pixelSize: 11
-                            color: Theme.textSecondary
-                        }
-                    }
-                }
-
-                MouseArea {
-                    id: item0Mouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: appController.filterMode = 0
-                }
-            }
-
-            // Item 1: Auto-Detected Matches
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 36
-                radius: Theme.radiusSm
-                color: appController.filterMode === 2 ? Theme.bgActive : (item1Mouse.containsMouse ? Theme.bgHover : "transparent")
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.space8
-                    anchors.rightMargin: Theme.space8
-                    spacing: Theme.space8
-
-                    Rectangle {
-                        width: 3
-                        height: 16
-                        radius: 2
-                        color: Theme.primary
-                        visible: appController.filterMode === 2
-                    }
-
-                    Image {
-                        width: 14
-                        height: 14
-                        source: Theme.isDarkMode ? "icons/zap_white.svg" : "icons/zap.svg"
-                        sourceSize.width: 28
-                        sourceSize.height: 28
-                        opacity: 0.85
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: "Auto-Detected"
-                        color: appController.filterMode === 2 ? Theme.textPrimary : Theme.textSecondary
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 12
-                        font.weight: appController.filterMode === 2 ? Font.DemiBold : Font.Normal
-                    }
-
-                    Rectangle {
-                        implicitWidth: countText1.implicitWidth + 12
-                        implicitHeight: 20
-                        radius: Theme.radiusPill
-                        color: Theme.bgCard
-                        border.color: Theme.borderDefault
-                        border.width: 1
-
-                        Text {
-                            id: countText1
-                            anchors.centerIn: parent
-                            text: carModel.detectedCount
-                            font.family: Theme.fontFamilyMono
-                            font.pixelSize: 11
-                            color: Theme.textSecondary
-                        }
-                    }
-                }
-
-                MouseArea {
-                    id: item1Mouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: appController.filterMode = 2
-                }
-            }
-
-            // Item 2: Missing / Unknown
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 36
-                radius: Theme.radiusSm
-                color: appController.filterMode === 1 ? Theme.bgActive : (item2Mouse.containsMouse ? Theme.bgHover : "transparent")
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.space8
-                    anchors.rightMargin: Theme.space8
-                    spacing: Theme.space8
-
-                    Rectangle {
-                        width: 3
-                        height: 16
-                        radius: 2
-                        color: Theme.primary
-                        visible: appController.filterMode === 1
-                    }
-
-                    Image {
-                        width: 14
-                        height: 14
-                        source: Theme.isDarkMode ? "icons/alert_white.svg" : "icons/alert.svg"
-                        sourceSize.width: 28
-                        sourceSize.height: 28
-                        opacity: 0.85
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: "Missing Brand"
-                        color: appController.filterMode === 1 ? Theme.textPrimary : Theme.textSecondary
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 12
-                        font.weight: appController.filterMode === 1 ? Font.DemiBold : Font.Normal
-                    }
-
-                    Rectangle {
-                        implicitWidth: countText2.implicitWidth + 12
-                        implicitHeight: 20
-                        radius: Theme.radiusPill
-                        color: Theme.bgCard
-                        border.color: Theme.borderDefault
-                        border.width: 1
-
-                        Text {
-                            id: countText2
-                            anchors.centerIn: parent
-                            text: carModel.missingCount
-                            font.family: Theme.fontFamilyMono
-                            font.pixelSize: 11
-                            color: Theme.textSecondary
-                        }
-                    }
-                }
-
-                MouseArea {
-                    id: item2Mouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: appController.filterMode = 1
-                }
-            }
-
-            // Item 3: Pending Changes
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 36
-                radius: Theme.radiusSm
-                color: appController.filterMode === 3 ? Theme.bgActive : (item3Mouse.containsMouse ? Theme.bgHover : "transparent")
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.space8
-                    anchors.rightMargin: Theme.space8
-                    spacing: Theme.space8
-
-                    Rectangle {
-                        width: 3
-                        height: 16
-                        radius: 2
-                        color: Theme.primary
-                        visible: appController.filterMode === 3
-                    }
-
-                    Image {
-                        width: 14
-                        height: 14
-                        source: Theme.isDarkMode ? "icons/edit_white.svg" : "icons/edit.svg"
-                        sourceSize.width: 28
-                        sourceSize.height: 28
-                        opacity: 0.85
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: "Pending Changes"
-                        color: appController.filterMode === 3 ? Theme.textPrimary : Theme.textSecondary
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 12
-                        font.weight: appController.filterMode === 3 ? Font.DemiBold : Font.Normal
-                    }
-
-                    Rectangle {
-                        implicitWidth: countText3.implicitWidth + 12
-                        implicitHeight: 20
-                        radius: Theme.radiusPill
-                        color: Theme.bgCard
-                        border.color: Theme.borderDefault
-                        border.width: 1
-
-                        Text {
-                            id: countText3
-                            anchors.centerIn: parent
-                            text: carModel.pendingCount
-                            font.family: Theme.fontFamilyMono
-                            font.pixelSize: 11
-                            color: Theme.textSecondary
-                        }
-                    }
-                }
-
-                MouseArea {
-                    id: item3Mouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: appController.filterMode = 3
-                }
-            }
-
-            // Item 4: Verified Cars
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 36
-                radius: Theme.radiusSm
-                color: appController.filterMode === 4 ? Theme.bgActive : (item4Mouse.containsMouse ? Theme.bgHover : "transparent")
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.space8
-                    anchors.rightMargin: Theme.space8
-                    spacing: Theme.space8
-
-                    Rectangle {
-                        width: 3
-                        height: 16
-                        radius: 2
-                        color: Theme.primary
-                        visible: appController.filterMode === 4
-                    }
-
-                    Image {
-                        width: 14
-                        height: 14
-                        source: Theme.isDarkMode ? "icons/check_white.svg" : "icons/check.svg"
-                        sourceSize.width: 28
-                        sourceSize.height: 28
-                        opacity: 0.85
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: "Verified"
-                        color: appController.filterMode === 4 ? Theme.textPrimary : Theme.textSecondary
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 12
-                        font.weight: appController.filterMode === 4 ? Font.DemiBold : Font.Normal
-                    }
-
-                    Rectangle {
-                        implicitWidth: countText4.implicitWidth + 12
-                        implicitHeight: 20
-                        radius: Theme.radiusPill
-                        color: Theme.bgCard
-                        border.color: Theme.borderDefault
-                        border.width: 1
-
-                        Text {
-                            id: countText4
-                            anchors.centerIn: parent
-                            text: carModel.savedCount
-                            font.family: Theme.fontFamilyMono
-                            font.pixelSize: 11
-                            color: Theme.textSecondary
-                        }
-                    }
-                }
-
-                MouseArea {
-                    id: item4Mouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: appController.filterMode = 4
-                }
-            }
-        }
-
-        Item { Layout.fillHeight: true }
-
-        // Batch Actions Card in Rail (Monochrome)
+        // View Mode Switcher (Grid | Table)
         Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: batchLayout.implicitHeight + Theme.space16
-            radius: Theme.radiusMd
-            color: Theme.bgCard
+            Layout.alignment: Qt.AlignVCenter
+            implicitHeight: 34
+            implicitWidth: 76
+            radius: Theme.radiusPill
+            color: Theme.bgInput
             border.color: Theme.borderDefault
             border.width: 1
-            visible: carModel.pendingCount > 0
 
-            ColumnLayout {
-                id: batchLayout
-                anchors.fill: parent
-                anchors.margins: Theme.space8
-                spacing: Theme.space8
+            Row {
+                anchors.centerIn: parent
+                spacing: 2
 
-                Text {
-                    text: "PENDING MODS"
-                    color: Theme.textMuted
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 10
-                    font.weight: Font.DemiBold
+                Rectangle {
+                    width: 34
+                    height: 28
+                    radius: Theme.radiusPill
+                    color: !Theme.isTableView ? Theme.bgActive : (gridHover.containsMouse ? Theme.bgHover : "transparent")
+
+                    Image {
+                        anchors.centerIn: parent
+                        width: 14
+                        height: 14
+                        source: Theme.isDarkMode ? "icons/grid_white.svg" : "icons/grid.svg"
+                        sourceSize.width: 28
+                        sourceSize.height: 28
+                        opacity: !Theme.isTableView ? 1.0 : 0.45
+                    }
+
+                    MouseArea {
+                        id: gridHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Theme.isTableView = false
+                        ToolTip.visible: containsMouse
+                        ToolTip.text: "Grid view"
+                    }
                 }
 
-                // Batch Save Button (Monochrome High Contrast)
-                Button {
-                    Layout.fillWidth: true
-                    implicitHeight: 30
-                    padding: 0
-                    visible: carModel.pendingCount > 0
-                    text: "Save All Changes (" + carModel.pendingCount + ")"
-                    background: Rectangle {
-                        radius: Theme.radiusSm
-                        color: parent.down ? Theme.primaryPressed : (parent.hovered ? Theme.primaryHover : Theme.primary)
-                        border.color: Theme.borderDefault
-                        border.width: 1
+                Rectangle {
+                    width: 34
+                    height: 28
+                    radius: Theme.radiusPill
+                    color: Theme.isTableView ? Theme.bgActive : (tableHover.containsMouse ? Theme.bgHover : "transparent")
+
+                    Image {
+                        anchors.centerIn: parent
+                        width: 14
+                        height: 14
+                        source: Theme.isDarkMode ? "icons/table_white.svg" : "icons/table.svg"
+                        sourceSize.width: 28
+                        sourceSize.height: 28
+                        opacity: Theme.isTableView ? 1.0 : 0.45
                     }
-                    contentItem: Text {
-                        text: parent.text
-                        color: Theme.primaryText
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 11
-                        font.weight: Font.DemiBold
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
+
+                    MouseArea {
+                        id: tableHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Theme.isTableView = true
+                        ToolTip.visible: containsMouse
+                        ToolTip.text: "Table view"
                     }
-                    onClicked: appController.saveAllPendingChanges()
                 }
             }
         }

@@ -86,65 +86,17 @@ void CarItem::markSaved() {
 }
 
 QUrl CarItem::previewUrl() const {
-    std::error_code ec;
-    if (!previewPath.empty()) {
-        std::filesystem::path p(QString::fromStdString(previewPath).toStdWString());
-        if (std::filesystem::exists(p, ec) && !ec) {
-            return QUrl::fromLocalFile(QString::fromStdString(previewPath));
-        }
+    if (previewPath.empty()) {
+        return QUrl();
     }
-
-    if (!folderPath.empty()) {
-        std::filesystem::path root(QString::fromStdString(folderPath).toStdWString());
-        
-        // 1. Direct ui preview (e.g. ui/preview.png / preview.jpg)
-        for (const auto& ext : {L".png", L".jpg", L".jpeg", L".PNG", L".JPG"}) {
-            std::filesystem::path uiPrev = root / L"ui" / (std::wstring(L"preview") + ext);
-            if (std::filesystem::exists(uiPrev, ec) && !ec) {
-                return QUrl::fromLocalFile(QString::fromStdWString(uiPrev.wstring()));
-            }
-        }
-
-        // 2. Look in skins subdirectories (e.g. skins/<skin>/preview.jpg)
-        std::filesystem::path skinsDir = root / L"skins";
-        if (std::filesystem::exists(skinsDir, ec) && std::filesystem::is_directory(skinsDir, ec)) {
-            for (const auto& skinEntry : std::filesystem::directory_iterator(skinsDir, ec)) {
-                if (ec) break;
-                if (skinEntry.is_directory(ec)) {
-                    for (const auto& ext : {L".jpg", L".png", L".jpeg", L".JPG", L".PNG"}) {
-                        std::filesystem::path sp = skinEntry.path() / (std::wstring(L"preview") + ext);
-                        if (std::filesystem::exists(sp, ec) && !ec) {
-                            return QUrl::fromLocalFile(QString::fromStdWString(sp.wstring()));
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    return QUrl();
+    return QUrl::fromLocalFile(QString::fromStdString(previewPath));
 }
 
 QUrl CarItem::badgeUrl() const {
-    std::error_code ec;
-    if (!badgePath.empty()) {
-        std::filesystem::path p(QString::fromStdString(badgePath).toStdWString());
-        if (std::filesystem::exists(p, ec) && !ec) {
-            return QUrl::fromLocalFile(QString::fromStdString(badgePath));
-        }
+    if (badgePath.empty()) {
+        return QUrl();
     }
-
-    if (!folderPath.empty()) {
-        std::filesystem::path root(QString::fromStdString(folderPath).toStdWString());
-        for (const auto& ext : {L".png", L".jpg", L".svg", L".PNG"}) {
-            std::filesystem::path b = root / L"ui" / (std::wstring(L"badge") + ext);
-            if (std::filesystem::exists(b, ec) && !ec) {
-                return QUrl::fromLocalFile(QString::fromStdWString(b.wstring()));
-            }
-        }
-    }
-
-    return QUrl();
+    return QUrl::fromLocalFile(QString::fromStdString(badgePath));
 }
 
 QString CarItem::getCountryFlag(std::string_view countryName) {

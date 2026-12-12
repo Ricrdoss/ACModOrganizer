@@ -9,6 +9,8 @@
 #include "CarListModel.hpp"
 #include "UpdateManager.hpp"
 
+class QWindow;
+
 namespace acbo {
 
 class AppController : public QObject {
@@ -61,6 +63,9 @@ public:
 
     // Updater invocables
     Q_INVOKABLE void checkForUpdates(bool silent = false);
+
+    // Native window titlebar theme sync
+    Q_INVOKABLE void updateWindowTitleBar(QWindow* window, bool isDarkMode);
 
 signals:
     void carsDirChanged();

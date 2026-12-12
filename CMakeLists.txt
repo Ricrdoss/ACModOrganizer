@@ -160,6 +160,10 @@ if(TARGET nlohmann_json::nlohmann_json)
     target_link_libraries(ACModOrganize PRIVATE nlohmann_json::nlohmann_json)
 endif()
 
+if(WIN32)
+    target_link_libraries(ACModOrganize PRIVATE dwmapi)
+endif()
+
 # Compiler options
 if(MSVC)
     target_compile_options(ACModOrganize PRIVATE

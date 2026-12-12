@@ -5,17 +5,43 @@ import QtQuick.Dialogs
 
 ApplicationWindow {
     id: root
-    width: 1380
+    width: 1400
     height: 880
-    minimumWidth: 1060
-    minimumHeight: 680
+    minimumWidth: 1040
+    minimumHeight: 660
     visible: true
-    title: "Assetto Corsa Mod Organizer"
+    title: "AC Mod Organizer"
     color: Theme.bgApp
+
+    Component.onCompleted: appController.updateWindowTitleBar(root, Theme.isDarkMode)
+
+    Connections {
+        target: Theme
+        function onIsDarkModeChanged() {
+            appController.updateWindowTitleBar(root, Theme.isDarkMode)
+        }
+    }
+
+    Shortcut {
+        sequence: "Ctrl+F"
+        onActivated: filterBar.focusSearch()
+    }
+
+    Shortcut {
+        sequence: "Ctrl+S"
+        enabled: carModel.pendingCount > 0 && !appController.isScanning
+        onActivated: appController.saveAllPending()
+    }
+
+    Shortcut {
+        sequence: "F5"
+        enabled: !appController.isScanning && appController.carsDir !== ""
+        onActivated: appController.startScan()
+    }
 
     FolderDialog {
         id: folderDialog
-        title: "Select Assetto Corsa 'content/cars' Directory"
+        title: "Select Assetto Corsa content/cars folder"
         currentFolder: appController.carsDir ? ("file:///" + appController.carsDir.replace(/\\/g, "/")) : ""
         onAccepted: {
             var selectedPath = selectedFolder.toString()
@@ -30,446 +56,561 @@ ApplicationWindow {
         anchors.fill: parent
         spacing: 0
 
-        // 1. Top Windows 11 CommandBar / TitleBar
+        // 1. Top Command Deck
         TopBar {
             id: topBar
             Layout.fillWidth: true
-            Layout.preferredHeight: 48
+            Layout.preferredHeight: 58
             onBrowseRequested: folderDialog.open()
             onScanRequested: appController.startScan()
             onSaveAllRequested: appController.saveAllPending()
+            onApplyAllRequested: appController.applyAllSuggestions()
         }
 
-        // Horizontal Divider
         Rectangle {
             Layout.fillWidth: true
             height: 1
             color: Theme.borderSubtle
         }
 
-        // 2. Central Workspace (Navigation Rail on Left + Content View on Right)
-        RowLayout {
+        // 2. Horizontal Filter & Search Ribbon
+        NavigationRail {
+            id: filterBar
+            Layout.fillWidth: true
+            Layout.preferredHeight: 50
+            visible: carModel.totalCount > 0 && !appController.isScanning
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            height: 1
+            color: Theme.borderSubtle
+            visible: filterBar.visible
+        }
+
+        // 3. Main Content Area
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 0
 
-            // WinUI 3 Left Navigation Rail
-            NavigationRail {
-                id: navRail
-                Layout.preferredWidth: 230
-                Layout.fillHeight: true
-            }
+            // Empty State
+            ColumnLayout {
+                anchors.centerIn: parent
+                visible: carModel.totalCount === 0 && !appController.isScanning
+                width: Math.min(420, parent.width - 48)
+                spacing: Theme.space12
 
-            // Vertical Divider
-            Rectangle {
-                width: 1
-                Layout.fillHeight: true
-                color: Theme.borderSubtle
-            }
+                Rectangle {
+                    Layout.alignment: Qt.AlignHCenter
+                    width: 56
+                    height: 56
+                    radius: Theme.radiusMd
+                    color: Theme.bgCard
+                    border.color: Theme.borderDefault
+                    border.width: 1
 
-            // Main Content Area
-            Item {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-
-                // View 1: Empty State (No cars loaded)
-                Item {
-                    anchors.centerIn: parent
-                    visible: carModel.totalCount === 0 && !appController.isScanning
-                    width: 440
-                    height: 240
-
-                    ColumnLayout {
+                    Image {
                         anchors.centerIn: parent
-                        spacing: Theme.space16
+                        width: 26
+                        height: 26
+                        source: Theme.isDarkMode ? "icons/car_white.svg" : "icons/car.svg"
+                        sourceSize.width: 52
+                        sourceSize.height: 52
+                        opacity: 0.85
+                    }
+                }
 
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: "No cars loaded"
+                    font.family: Theme.fontFamilyDisplay
+                    font.pixelSize: 20
+                    font.weight: Font.DemiBold
+                    color: Theme.textPrimary
+                }
+
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.fillWidth: true
+                    text: appController.carsDir !== ""
+                        ? "Folder ready. Scan to inspect your Assetto Corsa car mods."
+                        : "Select your Assetto Corsa content/cars folder to begin."
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 13
+                    color: Theme.textSecondary
+                    horizontalAlignment: Text.AlignHCenter
+                    lineHeight: 1.4
+                    wrapMode: Text.WordWrap
+                }
+
+                Button {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: Theme.space4
+                    implicitWidth: emptyBtnRow.implicitWidth + 32
+                    implicitHeight: 38
+                    padding: 0
+                    background: Rectangle {
+                        radius: Theme.radiusSm
+                        color: parent.down ? Theme.primaryPressed : (parent.hovered ? Theme.primaryHover : Theme.primary)
+                    }
+                    contentItem: Item {
+                        Row {
+                            id: emptyBtnRow
+                            anchors.centerIn: parent
+                            spacing: Theme.space8
+                            Image {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 14
+                                height: 14
+                                source: {
+                                    if (appController.carsDir !== "") {
+                                        return Theme.isDarkMode ? "icons/refresh_dark.svg" : "icons/refresh_white.svg"
+                                    }
+                                    return Theme.isDarkMode ? "icons/folder.svg" : "icons/folder_white.svg"
+                                }
+                                sourceSize.width: 28
+                                sourceSize.height: 28
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: appController.carsDir !== "" ? "Scan Directory" : "Browse Folder"
+                                font.family: Theme.fontFamily
+                                font.pixelSize: 12
+                                font.weight: Font.DemiBold
+                                color: Theme.primaryText
+                            }
+                        }
+                    }
+                    onClicked: {
+                        if (appController.carsDir !== "") {
+                            appController.startScan()
+                        } else {
+                            folderDialog.open()
+                        }
+                    }
+                }
+            }
+
+            // Scanning Overlay
+            ColumnLayout {
+                anchors.centerIn: parent
+                visible: appController.isScanning
+                width: Math.min(380, parent.width - 48)
+                spacing: Theme.space12
+
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: "Scanning car mods"
+                    font.family: Theme.fontFamilyDisplay
+                    font.pixelSize: 17
+                    font.weight: Font.DemiBold
+                    color: Theme.textPrimary
+                }
+
+                ProgressBar {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.fillWidth: true
+                    from: 0
+                    to: 100
+                    value: appController.scanProgressPercent
+
+                    background: Rectangle {
+                        implicitHeight: 6
+                        radius: 3
+                        color: Theme.bgInput
+                        border.color: Theme.borderSubtle
+                        border.width: 1
+                    }
+                    contentItem: Item {
                         Rectangle {
-                            Layout.alignment: Qt.AlignHCenter
-                            width: 52
-                            height: 52
-                            radius: Theme.radiusMd
-                            color: Theme.bgCard
+                            width: parent.width * (appController.scanProgressPercent / 100.0)
+                            height: parent.height
+                            radius: 3
+                            color: Theme.primary
+                        }
+                    }
+                }
+
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.fillWidth: true
+                    text: appController.scanStatusText
+                    font.family: Theme.fontFamilyMono
+                    font.pixelSize: 11
+                    color: Theme.textSecondary
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideMiddle
+                }
+
+                Button {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: Theme.space4
+                    implicitWidth: 88
+                    implicitHeight: 32
+                    padding: 0
+                    background: Rectangle {
+                        radius: Theme.radiusSm
+                        color: parent.hovered ? Theme.bgHover : Theme.bgCard
+                        border.color: Theme.borderDefault
+                        border.width: 1
+                    }
+                    contentItem: Item {
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Cancel"
+                            color: Theme.textPrimary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 12
+                            font.weight: Font.Medium
+                        }
+                    }
+                    onClicked: appController.cancelScan()
+                }
+            }
+
+            // Active Data Views
+            Item {
+                anchors.fill: parent
+                visible: carModel.totalCount > 0 && !appController.isScanning
+
+                CarTableView {
+                    id: carTableView
+                    anchors.fill: parent
+                    visible: Theme.isTableView && carModel.filteredCount > 0
+                }
+
+                GridView {
+                    id: carGrid
+                    anchors.fill: parent
+                    visible: !Theme.isTableView && carModel.filteredCount > 0
+                    clip: true
+                    leftMargin: Theme.space20
+                    rightMargin: Theme.space20
+                    topMargin: Theme.space16
+                    bottomMargin: Theme.space16
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    readonly property int minCardWidth: 330
+                    readonly property int computedCols: Math.max(1, Math.floor((width - Theme.space20 * 2) / minCardWidth))
+                    cellWidth: Math.floor((width - Theme.space20 * 2) / computedCols)
+                    cellHeight: 348
+                    cacheBuffer: 348 * 2
+
+                    model: carModel
+
+                    delegate: Item {
+                        width: carGrid.cellWidth
+                        height: carGrid.cellHeight
+
+                        CarCard {
+                            anchors.fill: parent
+                            anchors.margins: Theme.space8
+                        }
+                    }
+
+                    ScrollBar.vertical: ScrollBar {
+                        active: true
+                        policy: ScrollBar.AsNeeded
+                    }
+                }
+
+                // Empty Filter Result
+                ColumnLayout {
+                    anchors.centerIn: parent
+                    visible: carModel.filteredCount === 0
+                    spacing: Theme.space8
+
+                    Text {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: "No matching cars"
+                        font.family: Theme.fontFamilyDisplay
+                        font.pixelSize: 16
+                        font.weight: Font.DemiBold
+                        color: Theme.textPrimary
+                    }
+
+                    Text {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: "No mods match the current search or status filter."
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 12
+                        color: Theme.textSecondary
+                    }
+
+                    Button {
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.topMargin: Theme.space6
+                        implicitWidth: 112
+                        implicitHeight: 32
+                        padding: 0
+                        background: Rectangle {
+                            radius: Theme.radiusSm
+                            color: parent.hovered ? Theme.bgHover : Theme.bgCard
                             border.color: Theme.borderDefault
                             border.width: 1
-
-                            Image {
+                        }
+                        contentItem: Item {
+                            Text {
                                 anchors.centerIn: parent
-                                width: 26
-                                height: 26
-                                source: Theme.isDarkMode ? "icons/car_white.svg" : "icons/car.svg"
-                                sourceSize.width: 52
-                                sourceSize.height: 52
-                            }
-                        }
-
-                        Text {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: "No Cars Loaded"
-                            font.family: Theme.fontFamilyDisplay
-                            font.pixelSize: 18
-                            font.weight: Font.Bold
-                            color: Theme.textPrimary
-                        }
-
-                        Text {
-                            Layout.alignment: Qt.AlignHCenter
-                            Layout.preferredWidth: 360
-                            text: "Verify the directory path in the top bar and click 'Scan Cars' to inspect your Assetto Corsa mods."
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 12
-                            color: Theme.textSecondary
-                            horizontalAlignment: Text.AlignHCenter
-                            lineHeight: 1.4
-                            wrapMode: Text.WordWrap
-                        }
-
-                        Button {
-                            Layout.alignment: Qt.AlignHCenter
-                            visible: appController.carsDir !== ""
-                            background: Rectangle {
-                                implicitWidth: 160
-                                implicitHeight: 32
-                                color: parent.down ? Theme.primaryPressed : (parent.hovered ? Theme.primaryHover : Theme.primary)
-                                radius: Theme.radiusSm
-                            }
-                            contentItem: RowLayout {
-                                spacing: Theme.space6
-                                anchors.centerIn: parent
-                                Image {
-                                    width: 13
-                                    height: 13
-                                    source: Theme.isDarkMode ? "icons/refresh_dark.svg" : "icons/refresh_white.svg"
-                                    sourceSize.width: 26
-                                    sourceSize.height: 26
-                                }
-                                Text {
-                                    text: "Scan Directory"
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: 12
-                                    font.weight: Font.DemiBold
-                                    color: Theme.primaryText
-                                }
-                            }
-                            onClicked: appController.startScan()
-                        }
-                    }
-                }
-
-                // View 2: Scanning Progress Overlay
-                Item {
-                    anchors.centerIn: parent
-                    visible: appController.isScanning
-                    width: 360
-                    height: 160
-
-                    ColumnLayout {
-                        anchors.centerIn: parent
-                        spacing: Theme.space12
-
-                        BusyIndicator {
-                            Layout.alignment: Qt.AlignHCenter
-                            running: appController.isScanning
-                            width: 36
-                            height: 36
-                        }
-
-                        Text {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: "Scanning Mod Directory..."
-                            font.family: Theme.fontFamilyDisplay
-                            font.pixelSize: 15
-                            font.weight: Font.Bold
-                            color: Theme.textPrimary
-                        }
-
-                        ProgressBar {
-                            Layout.alignment: Qt.AlignHCenter
-                            Layout.preferredWidth: 280
-                            from: 0
-                            to: 100
-                            value: appController.scanProgressPercent
-                        }
-
-                        Text {
-                            Layout.alignment: Qt.AlignHCenter
-                            Layout.preferredWidth: 320
-                            text: appController.scanStatusText
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 11
-                            color: Theme.textMuted
-                            horizontalAlignment: Text.AlignHCenter
-                            elide: Text.ElideMiddle
-                        }
-
-                        Button {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: "Cancel"
-                            onClicked: appController.cancelScan()
-                            background: Rectangle {
-                                implicitWidth: 72
-                                implicitHeight: 26
-                                color: parent.hovered ? Theme.bgHover : Theme.bgCard
-                                radius: Theme.radiusSm
-                                border.color: Theme.borderDefault
-                                border.width: 1
-                            }
-                            contentItem: Text {
-                                text: parent.text
-                                color: Theme.textSecondary
+                                text: "Reset filters"
+                                color: Theme.textPrimary
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 11
+                                font.pixelSize: 12
                                 font.weight: Font.Medium
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
                             }
                         }
-                    }
-                }
-
-                // View 3: High-Density Table / List View
-                CarTableView {
-                    anchors.fill: parent
-                    visible: Theme.isTableView && carModel.totalCount > 0 && !appController.isScanning
-                }
-
-                // View 4: Dense Responsive Card Grid View (PAGINATED - 30 cars per page)
-                Item {
-                    anchors.fill: parent
-                    visible: !Theme.isTableView && carModel.totalCount > 0 && !appController.isScanning
-
-                    ColumnLayout {
-                        anchors.fill: parent
-                        spacing: 0
-
-                        // Card Grid
-                        GridView {
-                            id: carGrid
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            clip: true
-                            leftMargin: Theme.space12
-                            rightMargin: Theme.space12
-                            topMargin: Theme.space12
-                            bottomMargin: Theme.space12
-
-                            readonly property int minCardWidth: 320
-                            readonly property int computedCols: Math.max(1, Math.floor(width / minCardWidth))
-                            cellWidth: (width - Theme.space12 * 2) / computedCols
-                            cellHeight: 410
-                            cacheBuffer: 410 * 2
-
-                            model: carModel
-
-                            delegate: Item {
-                                width: carGrid.cellWidth
-                                height: carGrid.cellHeight
-
-                                CarCard {
-                                    anchors.fill: parent
-                                    anchors.margins: Theme.space6
-                                }
-                            }
-
-                            ScrollBar.vertical: ScrollBar {
-                                active: true
-                                policy: ScrollBar.AsNeeded
-                            }
-                        }
-
-                        // Pagination Footer Bar
-                        Rectangle {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 44
-                            color: Theme.bgSurface
-                            border.color: Theme.borderSubtle
-                            border.width: 1
-
-                            RowLayout {
-                                anchors.centerIn: parent
-                                spacing: Theme.space4
-
-                                // Previous button
-                                Button {
-                                    padding: 0
-                                    enabled: carModel.currentPage > 1
-                                    background: Rectangle {
-                                        implicitWidth: 32
-                                        implicitHeight: 32
-                                        radius: Theme.radiusSm
-                                        color: parent.hovered && parent.enabled ? Theme.bgHover : "transparent"
-                                    }
-                                    contentItem: Text {
-                                        text: "‹"
-                                        color: parent.enabled ? Theme.textPrimary : Theme.textDisabled
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: 16
-                                        font.weight: Font.Bold
-                                        horizontalAlignment: Text.AlignHCenter
-                                        verticalAlignment: Text.AlignVCenter
-                                    }
-                                    onClicked: {
-                                        carModel.prevPage();
-                                        carGrid.positionViewAtIndex(0, GridView.Beginning);
-                                    }
-                                }
-
-                                // Page number buttons
-                                Repeater {
-                                    model: {
-                                        var pages = [];
-                                        var tp = carModel.totalPages;
-                                        var cp = carModel.currentPage;
-                                        if (tp <= 7) {
-                                            for (var i = 1; i <= tp; i++) pages.push(i);
-                                        } else {
-                                            pages.push(1);
-                                            if (cp > 3) pages.push(-1);
-                                            var start = Math.max(2, cp - 1);
-                                            var end = Math.min(tp - 1, cp + 1);
-                                            if (cp <= 3) { start = 2; end = 4; }
-                                            if (cp >= tp - 2) { start = tp - 3; end = tp - 1; }
-                                            for (var j = start; j <= end; j++) pages.push(j);
-                                            if (cp < tp - 2) pages.push(-2);
-                                            pages.push(tp);
-                                        }
-                                        return pages;
-                                    }
-
-                                    delegate: Item {
-                                        width: 32
-                                        height: 32
-                                        readonly property int pageNum: modelData
-
-                                        Text {
-                                            anchors.centerIn: parent
-                                            visible: pageNum < 0
-                                            text: "…"
-                                            color: Theme.textMuted
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: 12
-                                        }
-
-                                        Button {
-                                            anchors.fill: parent
-                                            visible: pageNum > 0
-                                            padding: 0
-                                            background: Rectangle {
-                                                radius: Theme.radiusSm
-                                                color: {
-                                                    if (pageNum === carModel.currentPage) return Theme.primary;
-                                                    if (parent.hovered) return Theme.bgHover;
-                                                    return "transparent";
-                                                }
-                                            }
-                                            contentItem: Text {
-                                                text: pageNum > 0 ? String(pageNum) : ""
-                                                color: pageNum === carModel.currentPage ? Theme.primaryText : Theme.textSecondary
-                                                font.family: Theme.fontFamily
-                                                font.pixelSize: 12
-                                                font.weight: pageNum === carModel.currentPage ? Font.Bold : Font.Medium
-                                                horizontalAlignment: Text.AlignHCenter
-                                                verticalAlignment: Text.AlignVCenter
-                                            }
-                                            onClicked: {
-                                                carModel.goToPage(pageNum);
-                                                carGrid.positionViewAtIndex(0, GridView.Beginning);
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // Next button
-                                Button {
-                                    padding: 0
-                                    enabled: carModel.currentPage < carModel.totalPages
-                                    background: Rectangle {
-                                        implicitWidth: 32
-                                        implicitHeight: 32
-                                        radius: Theme.radiusSm
-                                        color: parent.hovered && parent.enabled ? Theme.bgHover : "transparent"
-                                    }
-                                    contentItem: Text {
-                                        text: "›"
-                                        color: parent.enabled ? Theme.textPrimary : Theme.textDisabled
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: 16
-                                        font.weight: Font.Bold
-                                        horizontalAlignment: Text.AlignHCenter
-                                        verticalAlignment: Text.AlignVCenter
-                                    }
-                                    onClicked: {
-                                        carModel.nextPage();
-                                        carGrid.positionViewAtIndex(0, GridView.Beginning);
-                                    }
-                                }
-
-                                Text {
-                                    leftPadding: Theme.space12
-                                    text: {
-                                        if (carModel.filteredCount === 0) return "0 cars";
-                                        var start = (carModel.currentPage - 1) * carModel.pageSize + 1;
-                                        var end = Math.min(carModel.currentPage * carModel.pageSize, carModel.filteredCount);
-                                        return "Showing " + start + "–" + end + " of " + carModel.filteredCount;
-                                    }
-                                    color: Theme.textMuted
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: 11
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // View 5: Empty Search Filter Result
-                Item {
-                    anchors.centerIn: parent
-                    visible: carModel.totalCount > 0 && carModel.filteredCount === 0 && !appController.isScanning
-                    width: 300
-                    height: 120
-
-                    ColumnLayout {
-                        anchors.centerIn: parent
-                        spacing: Theme.space8
-
-                        Image {
-                            Layout.alignment: Qt.AlignHCenter
-                            width: 28
-                            height: 28
-                            source: Theme.isDarkMode ? "icons/search_white.svg" : "icons/search.svg"
-                            sourceSize.width: 56
-                            sourceSize.height: 56
-                            opacity: 0.6
-                        }
-
-                        Text {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: "No Matching Cars"
-                            font.family: Theme.fontFamilyDisplay
-                            font.pixelSize: 15
-                            font.weight: Font.Bold
-                            color: Theme.textPrimary
-                        }
-
-                        Text {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: "Try adjusting your search query or filter."
-                            font.family: Theme.fontFamily
-                            font.pixelSize: 12
-                            color: Theme.textMuted
+                        onClicked: {
+                            appController.filterMode = 0
+                            appController.searchText = ""
                         }
                     }
                 }
             }
         }
+
+        // 4. Bottom Status & Pagination Bar
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 44
+            color: Theme.bgSurface
+
+            Rectangle {
+                anchors.top: parent.top
+                width: parent.width
+                height: 1
+                color: Theme.borderSubtle
+            }
+
+            // Left: Version & Update Check
+            Rectangle {
+                anchors.left: parent.left
+                anchors.leftMargin: Theme.space20
+                anchors.verticalCenter: parent.verticalCenter
+                height: 28
+                implicitWidth: versionRow.implicitWidth + 16
+                radius: Theme.radiusPill
+                color: versionMouse.containsMouse ? Theme.bgHover : Theme.bgInput
+                border.color: (appController.updateManager && appController.updateManager.updateAvailable) ? Theme.infoBorder : Theme.borderSubtle
+                border.width: 1
+
+                Row {
+                    id: versionRow
+                    anchors.centerIn: parent
+                    spacing: Theme.space8
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: appController.appVersion
+                        color: Theme.textMuted
+                        font.family: Theme.fontFamilyMono
+                        font.pixelSize: 11
+                    }
+
+                    Text {
+                        readonly property bool hasUpdate: appController.updateManager && appController.updateManager.updateAvailable
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: hasUpdate ? "Update available" : "Check updates"
+                        color: hasUpdate ? Theme.info : Theme.textSecondary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 11
+                        font.weight: hasUpdate ? Font.DemiBold : Font.Normal
+                    }
+                }
+
+                MouseArea {
+                    id: versionMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (appController.updateManager && appController.updateManager.updateAvailable) {
+                            updateNotificationDialog.open()
+                        } else {
+                            appController.checkForUpdates(false)
+                        }
+                    }
+                }
+            }
+
+            // Center: Pixel-exact Centered Pagination
+            Row {
+                anchors.centerIn: parent
+                spacing: Theme.space4
+                visible: carModel.totalCount > 0 && carModel.filteredCount > 0 && !appController.isScanning
+
+                // Previous Arrow (Canvas vector)
+                Button {
+                    width: 30
+                    height: 30
+                    padding: 0
+                    enabled: carModel.currentPage > 1
+                    anchors.verticalCenter: parent.verticalCenter
+                    background: Rectangle {
+                        radius: Theme.radiusSm
+                        color: parent.hovered && parent.enabled ? Theme.bgHover : "transparent"
+                    }
+                    contentItem: Item {
+                        Canvas {
+                            anchors.centerIn: parent
+                            width: 10
+                            height: 10
+                            readonly property color strokeCol: parent.parent.enabled ? Theme.textPrimary : Theme.textDisabled
+                            onStrokeColChanged: requestPaint()
+                            onPaint: {
+                                var ctx = getContext("2d")
+                                ctx.clearRect(0, 0, width, height)
+                                ctx.strokeStyle = strokeCol
+                                ctx.lineWidth = 1.6
+                                ctx.lineCap = "round"
+                                ctx.lineJoin = "round"
+                                ctx.beginPath()
+                                ctx.moveTo(6.5, 2)
+                                ctx.lineTo(3.5, 5)
+                                ctx.lineTo(6.5, 8)
+                                ctx.stroke()
+                            }
+                        }
+                    }
+                    onClicked: {
+                        carModel.prevPage()
+                        carGrid.positionViewAtIndex(0, GridView.Beginning)
+                        carTableView.scrollToTop()
+                    }
+                }
+
+                Repeater {
+                    model: {
+                        var pages = []
+                        var tp = carModel.totalPages
+                        var cp = carModel.currentPage
+                        if (tp <= 7) {
+                            for (var i = 1; i <= tp; i++) pages.push(i)
+                        } else {
+                            pages.push(1)
+                            if (cp > 3) pages.push(-1)
+                            var start = Math.max(2, cp - 1)
+                            var end = Math.min(tp - 1, cp + 1)
+                            if (cp <= 3) { start = 2; end = 4 }
+                            if (cp >= tp - 2) { start = tp - 3; end = tp - 1 }
+                            for (var j = start; j <= end; j++) pages.push(j)
+                            if (cp < tp - 2) pages.push(-2)
+                            pages.push(tp)
+                        }
+                        return pages
+                    }
+
+                    delegate: Item {
+                        width: 30
+                        height: 30
+                        anchors.verticalCenter: parent.verticalCenter
+                        readonly property int pageNum: modelData
+
+                        Text {
+                            anchors.centerIn: parent
+                            visible: pageNum < 0
+                            text: "…"
+                            color: Theme.textMuted
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 12
+                        }
+
+                        Button {
+                            anchors.fill: parent
+                            visible: pageNum > 0
+                            padding: 0
+                            background: Rectangle {
+                                radius: Theme.radiusSm
+                                color: {
+                                    if (pageNum === carModel.currentPage) return Theme.primary
+                                    if (parent.hovered) return Theme.bgHover
+                                    return "transparent"
+                                }
+                            }
+                            contentItem: Item {
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: pageNum > 0 ? String(pageNum) : ""
+                                    color: pageNum === carModel.currentPage ? Theme.primaryText : Theme.textSecondary
+                                    font.family: Theme.fontFamilyMono
+                                    font.pixelSize: 11
+                                    font.weight: pageNum === carModel.currentPage ? Font.Bold : Font.Medium
+                                }
+                            }
+                            onClicked: {
+                                carModel.goToPage(pageNum)
+                                carGrid.positionViewAtIndex(0, GridView.Beginning)
+                                carTableView.scrollToTop()
+                            }
+                        }
+                    }
+                }
+
+                // Next Arrow (Canvas vector)
+                Button {
+                    width: 30
+                    height: 30
+                    padding: 0
+                    enabled: carModel.currentPage < carModel.totalPages
+                    anchors.verticalCenter: parent.verticalCenter
+                    background: Rectangle {
+                        radius: Theme.radiusSm
+                        color: parent.hovered && parent.enabled ? Theme.bgHover : "transparent"
+                    }
+                    contentItem: Item {
+                        Canvas {
+                            anchors.centerIn: parent
+                            width: 10
+                            height: 10
+                            readonly property color strokeCol: parent.parent.enabled ? Theme.textPrimary : Theme.textDisabled
+                            onStrokeColChanged: requestPaint()
+                            onPaint: {
+                                var ctx = getContext("2d")
+                                ctx.clearRect(0, 0, width, height)
+                                ctx.strokeStyle = strokeCol
+                                ctx.lineWidth = 1.6
+                                ctx.lineCap = "round"
+                                ctx.lineJoin = "round"
+                                ctx.beginPath()
+                                ctx.moveTo(3.5, 2)
+                                ctx.lineTo(6.5, 5)
+                                ctx.lineTo(3.5, 8)
+                                ctx.stroke()
+                            }
+                        }
+                    }
+                    onClicked: {
+                        carModel.nextPage()
+                        carGrid.positionViewAtIndex(0, GridView.Beginning)
+                        carTableView.scrollToTop()
+                    }
+                }
+            }
+
+            // Right: Item range count
+            Text {
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.space20
+                anchors.verticalCenter: parent.verticalCenter
+                visible: carModel.totalCount > 0 && carModel.filteredCount > 0 && !appController.isScanning
+                text: {
+                    var start = (carModel.currentPage - 1) * carModel.pageSize + 1
+                    var end = Math.min(carModel.currentPage * carModel.pageSize, carModel.filteredCount)
+                    return start + "–" + end + " of " + carModel.filteredCount + " cars"
+                }
+                color: Theme.textSecondary
+                font.family: Theme.fontFamilyMono
+                font.pixelSize: 11
+            }
+        }
     }
 
-    // Windows 11 Style Toast Notification (Dynamic width based on message)
+    // Toast Notification
     Rectangle {
         id: toast
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottomMargin: Theme.space20
-        implicitWidth: toastContent.implicitWidth + Theme.space24
+        anchors.bottomMargin: Theme.space24 + 36
+        implicitWidth: toastRow.implicitWidth + Theme.space24
         width: Math.min(parent.width - 40, implicitWidth)
         height: 36
         radius: Theme.radiusPill
@@ -480,22 +621,28 @@ ApplicationWindow {
         property string toastType: "info"
 
         color: Theme.bgSurface
-        border.color: Theme.borderDefault
+        border.color: {
+            if (toastType === "success") return Theme.successBorder
+            if (toastType === "error") return Theme.dangerBorder
+            if (toastType === "warning") return Theme.warningBorder
+            return Theme.borderDefault
+        }
         border.width: 1
 
-        RowLayout {
-            id: toastContent
+        Row {
+            id: toastRow
             anchors.centerIn: parent
             spacing: Theme.space8
 
             Image {
+                anchors.verticalCenter: parent.verticalCenter
                 width: 14
                 height: 14
                 source: {
-                    if (toast.toastType === "success") return Theme.isDarkMode ? "icons/check_white.svg" : "icons/check.svg";
-                    if (toast.toastType === "error") return Theme.isDarkMode ? "icons/close_white.svg" : "icons/close.svg";
-                    if (toast.toastType === "warning") return Theme.isDarkMode ? "icons/alert_white.svg" : "icons/alert.svg";
-                    return Theme.isDarkMode ? "icons/shield_white.svg" : "icons/shield.svg";
+                    if (toast.toastType === "success") return Theme.isDarkMode ? "icons/check_white.svg" : "icons/check.svg"
+                    if (toast.toastType === "error") return Theme.isDarkMode ? "icons/close_white.svg" : "icons/close.svg"
+                    if (toast.toastType === "warning") return Theme.isDarkMode ? "icons/alert_white.svg" : "icons/alert.svg"
+                    return Theme.isDarkMode ? "icons/shield_white.svg" : "icons/shield.svg"
                 }
                 sourceSize.width: 28
                 sourceSize.height: 28
@@ -503,10 +650,11 @@ ApplicationWindow {
 
             Text {
                 id: toastText
+                anchors.verticalCenter: parent.verticalCenter
                 text: ""
                 font.family: Theme.fontFamily
                 font.pixelSize: 12
-                font.weight: Font.DemiBold
+                font.weight: Font.Medium
                 color: Theme.textPrimary
             }
         }
@@ -520,10 +668,10 @@ ApplicationWindow {
         }
 
         function show(type, message) {
-            toastType = type;
-            toastText.text = message;
-            toast.visible = true;
-            toastAnim.restart();
+            toastType = type
+            toastText.text = message
+            toast.visible = true
+            toastAnim.restart()
         }
     }
 
@@ -531,58 +679,10 @@ ApplicationWindow {
         id: updateNotificationDialog
     }
 
-    // Bottom-right Version & Update Status Watermark
-    Rectangle {
-        anchors.bottom: parent.bottom
-        anchors.right: parent.right
-        anchors.margins: Theme.space12
-        height: 24
-        radius: Theme.radiusSm
-        color: versionMouseArea.containsMouse ? Theme.bgCardHover : Theme.bgSurface
-        border.color: Theme.borderDefault
-        border.width: 1
-        implicitWidth: versionRow.implicitWidth + 16
-
-        RowLayout {
-            id: versionRow
-            anchors.centerIn: parent
-            spacing: Theme.space6
-
-            Rectangle {
-                width: 6
-                height: 6
-                radius: 3
-                color: (appController.updateManager && appController.updateManager.updateAvailable) ? "#2563eb" : "#22c55e"
-            }
-
-            Text {
-                text: appController.appVersion + " • " + ((appController.updateManager && appController.updateManager.updateAvailable) ? "Update Available" : "Check for Updates")
-                color: (appController.updateManager && appController.updateManager.updateAvailable) ? Theme.textPrimary : Theme.textMuted
-                font.family: Theme.fontFamilyMono
-                font.pixelSize: 10
-                font.weight: Font.Medium
-            }
-        }
-
-        MouseArea {
-            id: versionMouseArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                if (appController.updateManager && appController.updateManager.updateAvailable) {
-                    updateNotificationDialog.open()
-                } else {
-                    appController.checkForUpdates(false)
-                }
-            }
-        }
-    }
-
     Connections {
         target: appController
         function onShowToast(type, title, message) {
-            toast.show(type, title + ": " + message);
+            toast.show(type, title + ": " + message)
         }
     }
 
