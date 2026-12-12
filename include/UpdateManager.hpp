@@ -26,7 +26,7 @@ public:
     explicit UpdateManager(QObject* parent = nullptr);
     ~UpdateManager() override = default;
 
-    static QString appVersion() { return "1.0.0"; }
+    static QString appVersion() { return "1.1.0"; }
     static bool isVersionNewer(const QString& current, const QString& latest);
 
     [[nodiscard]] bool isChecking() const { return m_isChecking; }

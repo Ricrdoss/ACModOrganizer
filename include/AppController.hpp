@@ -46,7 +46,7 @@ public:
     void setSearchText(const QString& text);
     [[nodiscard]] CarListModel* carModel();
     [[nodiscard]] UpdateManager* updateManager() const { return m_updateManager.get(); }
-    [[nodiscard]] QString appVersion() const { return "v1.0.0"; }
+    [[nodiscard]] QString appVersion() const { return "v1.1.0"; }
 
     // QML Invocable actions
     Q_INVOKABLE void startScan();

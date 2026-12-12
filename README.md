@@ -7,7 +7,7 @@
     <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20(x64)-18181B?style=flat-square" alt="Platform" />
     <img src="https://img.shields.io/badge/C%2B%2B-20-18181B?style=flat-square&logo=cplusplus" alt="C++20" />
     <img src="https://img.shields.io/badge/Qt-6.8-18181B?style=flat-square&logo=qt" alt="Qt 6.8" />
-    <img src="https://img.shields.io/badge/version-v1.0.0-18181B?style=flat-square" alt="Version v1.0.0" />
+    <img src="https://img.shields.io/badge/version-v1.1.0-18181B?style=flat-square" alt="Version v1.1.0" />
   </p>
 
   <p>
