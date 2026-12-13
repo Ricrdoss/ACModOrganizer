@@ -65,6 +65,7 @@ set(PROJECT_SOURCES
     src/JsonWriter.cpp
     src/AppController.cpp
     src/UpdateManager.cpp
+    src/ModDownloader.cpp
     src/Logger.cpp
 )
 
@@ -76,6 +77,7 @@ set(PROJECT_HEADERS
     include/JsonWriter.hpp
     include/AppController.hpp
     include/UpdateManager.hpp
+    include/ModDownloader.hpp
     include/Logger.hpp
 )
 
@@ -103,6 +105,7 @@ qt_add_qml_module(ACModOrganize
         ui/CarCard.qml
         ui/CarTableView.qml
         ui/UpdateNotificationDialog.qml
+        ui/ModDownloadDialog.qml
     RESOURCES
         ui/icons/car.svg
         ui/icons/car_white.svg
@@ -210,6 +213,7 @@ if(BUILD_TESTS)
         src/ScannerEngine.cpp
         src/JsonWriter.cpp
         src/UpdateManager.cpp
+        src/ModDownloader.cpp
         src/Logger.cpp
         include/Logger.hpp
         include/CarItem.hpp
@@ -217,6 +221,7 @@ if(BUILD_TESTS)
         include/ScannerEngine.hpp
         include/JsonWriter.hpp
         include/UpdateManager.hpp
+        include/ModDownloader.hpp
     )
     target_link_libraries(acbo_tests PRIVATE
         Qt6::Core

@@ -65,6 +65,7 @@ ApplicationWindow {
             onScanRequested: appController.startScan()
             onSaveAllRequested: appController.saveAllPending()
             onApplyAllRequested: appController.applyAllSuggestions()
+            onGetModsRequested: modDownloadDialog.open()
         }
 
         Rectangle {
@@ -677,6 +678,10 @@ ApplicationWindow {
 
     UpdateNotificationDialog {
         id: updateNotificationDialog
+    }
+
+    ModDownloadDialog {
+        id: modDownloadDialog
     }
 
     Connections {

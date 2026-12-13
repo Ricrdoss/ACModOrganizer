@@ -8,6 +8,7 @@
 #include "ScannerEngine.hpp"
 #include "CarListModel.hpp"
 #include "UpdateManager.hpp"
+#include "ModDownloader.hpp"
 
 class QWindow;
 
@@ -26,6 +27,7 @@ class AppController : public QObject {
     Q_PROPERTY(QString searchText READ searchText WRITE setSearchText NOTIFY searchTextChanged)
     Q_PROPERTY(CarListModel* carModel READ carModel CONSTANT)
     Q_PROPERTY(UpdateManager* updateManager READ updateManager CONSTANT)
+    Q_PROPERTY(ModDownloader* modDownloader READ modDownloader CONSTANT)
     Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
 
 public:
@@ -46,6 +48,7 @@ public:
     void setSearchText(const QString& text);
     [[nodiscard]] CarListModel* carModel();
     [[nodiscard]] UpdateManager* updateManager() const { return m_updateManager.get(); }
+    [[nodiscard]] ModDownloader* modDownloader() const { return m_modDownloader.get(); }
     [[nodiscard]] QString appVersion() const { return "v1.1.0"; }
 
     // QML Invocable actions
@@ -83,6 +86,7 @@ private:
     std::unique_ptr<ScannerEngine> m_scannerEngine;
     std::unique_ptr<CarListModel> m_carModel;
     std::unique_ptr<UpdateManager> m_updateManager;
+    std::unique_ptr<ModDownloader> m_modDownloader;
 
     QString m_carsDir;
     bool m_isScanning{false};

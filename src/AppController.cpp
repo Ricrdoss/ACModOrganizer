@@ -30,7 +30,8 @@ AppController::AppController(QObject* parent)
       m_brandDetector(std::make_shared<BrandDetector>()),
       m_scannerEngine(std::make_unique<ScannerEngine>(m_brandDetector, this)),
       m_carModel(std::make_unique<CarListModel>(this)),
-      m_updateManager(std::make_unique<UpdateManager>(this)) {
+      m_updateManager(std::make_unique<UpdateManager>(this)),
+      m_modDownloader(std::make_unique<ModDownloader>(this)) {
 
     // Pre-populate known brands and countries for QML autocomplete
     for (const auto& brand : m_brandDetector->getKnownBrands()) {
@@ -124,6 +125,16 @@ void AppController::setupConnections() {
         } else {
             emit showToast("info", "Update Available", QString("Version %1 is now available!").arg(ver));
         }
+    });
+
+    connect(m_modDownloader.get(), &ModDownloader::installCompleted, this, [this](int count, const QString& summary) {
+        Q_UNUSED(count);
+        emit showToast("success", "Mod Installed", summary);
+        startScan();
+    });
+
+    connect(m_modDownloader.get(), &ModDownloader::installFailed, this, [this](const QString& err) {
+        emit showToast("error", "Mod Install Failed", err);
     });
 }
 

@@ -8,6 +8,7 @@
 #include "JsonWriter.hpp"
 #include "ScannerEngine.hpp"
 #include "UpdateManager.hpp"
+#include "ModDownloader.hpp"
 
 using namespace acbo;
 
@@ -588,6 +589,30 @@ void runUpdateManagerTests() {
     std::cout << "[PASS] Test 2: Current app version is " << UpdateManager::appVersion().toStdString() << std::endl;
 }
 
+void runModDownloaderTests() {
+    std::cout << "\n=== Running ModDownloader Tests ===" << std::endl;
+    namespace fs = std::filesystem;
+    const fs::path tmp = fs::temp_directory_path() / "acbo_mod_dl_test";
+    std::error_code ec;
+    fs::remove_all(tmp, ec);
+
+    fs::create_directories(tmp / "content" / "cars" / "ks_test_gt3" / "ui", ec);
+    {
+        std::ofstream f(tmp / "content" / "cars" / "ks_test_gt3" / "ui" / "ui_car.json");
+        f << R"({"name":"Test GT3","brand":"Ferrari","country":"Italy"})";
+    }
+    fs::create_directories(tmp / "extra_pack" / "mod_drift_s15", ec);
+    {
+        std::ofstream f(tmp / "extra_pack" / "mod_drift_s15" / "data.acd");
+        f << "dummy";
+    }
+
+    auto cars = ModDownloader::findCarFolders(tmp);
+    assert(cars.size() == 2);
+    fs::remove_all(tmp, ec);
+    std::cout << "[PASS] Test 1: Detected 2 car folders across nested archive layouts!" << std::endl;
+}
+
 int main(int argc, char* argv[]) {
     QCoreApplication app(argc, argv);
     try {
@@ -595,6 +620,7 @@ int main(int argc, char* argv[]) {
         runJsonWriterTests();
         runScannerTests();
         runUpdateManagerTests();
+        runModDownloaderTests();
         std::cout << "\n>>> ALL BACKEND ENGINE TESTS PASSED SUCCESSFULLY! <<<\n" << std::endl;
         return 0;
     } catch (const std::exception& e) {

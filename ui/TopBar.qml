@@ -11,6 +11,7 @@ Rectangle {
     signal scanRequested()
     signal saveAllRequested()
     signal applyAllRequested()
+    signal getModsRequested()
 
     RowLayout {
         anchors.fill: parent
@@ -172,6 +173,33 @@ Rectangle {
         }
 
         Item { Layout.fillWidth: true }
+
+        // Get Mods Button
+        Button {
+            id: getModsBtn
+            Layout.alignment: Qt.AlignVCenter
+            implicitHeight: 36
+            implicitWidth: getModsLbl.implicitWidth + 24
+            padding: 0
+            background: Rectangle {
+                radius: Theme.radiusSm
+                color: getModsBtn.down ? Theme.bgActive : (getModsBtn.hovered ? Theme.bgHover : Theme.bgInput)
+                border.color: Theme.borderDefault
+                border.width: 1
+            }
+            contentItem: Item {
+                Text {
+                    id: getModsLbl
+                    anchors.centerIn: parent
+                    text: "Get Mods"
+                    color: Theme.textPrimary
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                }
+            }
+            onClicked: root.getModsRequested()
+        }
 
         // Apply All Suggestions
         Button {
